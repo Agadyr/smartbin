@@ -1,0 +1,15 @@
+# Terraform
+terraform/.terraform/
+terraform/.terraform.lock.hcl.bak
+*.tfstate
+*.tfstate.*
+terraform.tfstate.d/
+*.tfvars.local
+crash.log
+# Vercel
+.vercel/
+.env*
+# Секреты прошивки
+firmware/**/secrets.h
+vercel/node_modules/
+loadtest-*.csv

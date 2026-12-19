@@ -1,0 +1,2262 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0F1F18"></head><body>
+<title>SmartBin Cloud</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: city operations center. Sidebar nav + views (overview map, bins, bin card, routes, alerts, analytics, ecosystem).
+   One committed dark look in the SmartBin brand (forest + lime), same in any host theme. */
+:root {
+  color-scheme: dark;
+  --bg: #08140F;
+  --panel: #0F1F18;
+  --panel-2: #142A20;
+  --line: #1F3A2D;
+  --fg: #E7F2EA;
+  --muted: #93AC9E;
+  --faint: #5F786B;
+  --lime: #7BE495;
+  --green: #2BC066;
+  --amber: #F2A93B;
+  --red: #FF5D5D;
+  --blue: #63B0FF;
+  --grey: #5E7268;
+  --map-land: #0C1A14;
+  --map-district: #11251C;
+  --map-road: #1D3529;
+  --font-display: 'Unbounded', 'Golos Text', system-ui, sans-serif;
+  --font-body: 'Golos Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 60; background: var(--panel); }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+h1 { font-size: 22px; }
+h3 { font-size: 14px; font-weight: 500; }
+p { margin: 0; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--lime); }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: 6px; }
+.mono { font-family: var(--font-mono); }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+
+/* ===== Shell ===== */
+.app { display: grid; grid-template-columns: 232px 1fr; min-height: 100%; }
+.side { background: var(--panel); border-right: 1px solid var(--line); padding: 20px 14px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); padding: 0 8px; }
+.brand b { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+.brand b span { color: var(--lime); }
+.brand small { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: .16em; color: var(--muted); text-transform: uppercase; }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav a { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 10px; color: var(--muted); text-decoration: none; font-weight: 500; }
+.nav a:hover { background: var(--panel-2); color: var(--fg); }
+.nav a.on { background: var(--panel-2); color: var(--fg); box-shadow: inset 2px 0 0 var(--lime); }
+.nav a svg { flex: none; opacity: .85; }
+.nav .ts { display: none; }
+.maphint { display: none; }
+.nav .count { margin-left: auto; font-family: var(--font-mono); font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--red); color: #1a0606; font-weight: 600; }
+.nav .count[hidden] { display: none; }
+.side-foot { margin-top: auto; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 10px; padding: 0 8px; }
+.speed { display: flex; gap: 4px; }
+.speed button { flex: 1; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 0; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.speed button.on { border-color: var(--lime); color: var(--lime); }
+
+.main { min-width: 0; display: flex; flex-direction: column; }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 40; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px max(16px, env(safe-area-inset-right, 0px)) 14px 28px; background: rgba(8,20,15,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.top .crumbs { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--panel-2); border: 1px solid var(--line); white-space: nowrap; }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.pill.live { color: var(--lime); }
+.pill.live i { animation: blink 1.6s infinite; }
+.pill.warn { color: var(--amber); }
+.pill.crit { color: var(--red); border-color: rgba(255,93,93,.4); }
+.pill.crit.realfire { background: var(--red); color: #fff; border-color: var(--red); animation: firepulse 1s infinite; }
+@keyframes firepulse { 50% { box-shadow: 0 0 0 6px rgba(255,93,93,.25); } }
+.pill.ok { color: var(--green); }
+.pill.off { color: var(--grey); }
+@keyframes blink { 50% { opacity: .25; } }
+.clock { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+
+.content { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 48px 28px; display: flex; flex-direction: column; gap: 18px; }
+.view[hidden] { display: none !important; }
+.view { display: flex; flex-direction: column; gap: 18px; }
+.vhead { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.vhead p { color: var(--muted); max-width: 70ch; }
+
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; min-width: 0; }
+.box-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.box-head .r { margin-left: auto; }
+.grid { display: grid; gap: 18px; }
+.g-map { grid-template-columns: minmax(0, 1fr) 340px; }
+.g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1180px) { .g-map { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .g-2, .g-3 { grid-template-columns: 1fr; } }
+
+/* KPI strip */
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+.kpi { padding: 16px 18px; border-left: 1px solid var(--line); min-width: 0; }
+.kpi:first-child { border-left: 0; }
+.kpi .l { font-size: 12px; color: var(--muted); }
+.kpi .v { font-family: var(--font-display); font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kpi .v small { font-size: 14px; color: var(--muted); font-weight: 500; }
+.kpi .s { font-size: 12px; color: var(--faint); margin-top: 2px; }
+.kpi.crit .v { color: var(--red); }
+.kpi.warn .v { color: var(--amber); }
+.kpi.good .v { color: var(--lime); }
+@media (max-width: 1180px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi:nth-child(4) { border-left: 0; } .kpi:nth-child(n+4) { border-top: 1px solid var(--line); } }
+@media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi { border-left: 0 !important; border-top: 1px solid var(--line); } .kpi:nth-child(-n+2) { border-top: 0; } .kpi:nth-child(even) { border-left: 1px solid var(--line) !important; } }
+
+.kpis.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kpis.k4 .kpi { border-top: 0; border-left: 1px solid var(--line); }
+.kpis.k4 .kpi:first-child { border-left: 0; }
+@media (max-width: 900px) { .kpis.k4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis.k4 .kpi:nth-child(3) { border-left: 0 !important; } .kpis.k4 .kpi:nth-child(n+3) { border-top: 1px solid var(--line); } }
+
+/* Map */
+.mapwrap { position: relative; }
+svg.map { width: 100%; aspect-ratio: 1000 / 620; height: auto; display: block; border-radius: 14px; background: var(--map-land); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+svg.map.drag { cursor: grabbing; }
+.mapwrap { overflow: hidden; border-radius: 14px; }
+.mapctl { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+.mapctl button { width: 36px; height: 36px; border-radius: 11px; background: rgba(16,30,23,.86); backdrop-filter: blur(6px); border: 1px solid var(--line); color: var(--fg); display: grid; place-items: center; font: 600 18px/1 var(--font-body); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+.mapctl button:hover { border-color: var(--lime); color: var(--lime); }
+.mapctl svg { width: 16px; height: 16px; }
+.mapzoom { position: absolute; left: 10px; bottom: 10px; z-index: 4; font: 600 10px var(--font-mono); color: var(--faint); background: rgba(16,30,23,.8); border: 1px solid var(--line); border-radius: 8px; padding: 4px 7px; pointer-events: none; }
+.map .park { fill: #143323; stroke: #1b4430; stroke-width: 1; }
+.map .lake { fill: #12323d; stroke: #1d4a5a; stroke-width: 1; }
+.map .pname { fill: #3f7a57; font-family: var(--font-body); font-style: italic; }
+.map .wname { fill: #3d7488; font-family: var(--font-body); font-style: italic; }
+.map .road-case { stroke: #0a1610; fill: none; stroke-linecap: round; }
+.map .bin, .map .district, .map .road.minor, .map .park, .map .lake, .map .livering { vector-effect: non-scaling-stroke; }
+.map .cl { cursor: pointer; }
+.map .cl .bg { fill: rgba(15,31,24,.92); stroke: none; }
+.map .cl text { fill: var(--fg); font-family: var(--font-display); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.map .cl:hover .bg { fill: #1d3a2c; }
+.map .truck { transition: transform 1s linear; }
+.map .truck circle.tb { stroke: #0b1712; }
+.map .truck text { fill: #06150c; font-family: var(--font-display); font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.map .truck .tp { fill: rgba(11,23,18,.9); }
+.map .truck .tl { fill: var(--fg); font-family: var(--font-mono); font-weight: 600; }
+.map .district { fill: var(--map-district); stroke: var(--line); stroke-width: 1.5; }
+.map .district.hot { fill: #1a2d22; }
+.map .road { stroke: var(--map-road); stroke-width: 3; fill: none; stroke-linecap: round; }
+.map .road.minor { stroke-width: 1; opacity: .7; }
+.map .river { stroke: #1d4a5a; stroke-width: 2.5; fill: none; opacity: .8; }
+.map .dname { fill: var(--faint); font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.map .rname { fill: #3d5c4c; font-family: var(--font-body); font-size: 10px; }
+.map .mount { fill: #0E1D17; }
+.map .bin { cursor: pointer; stroke: var(--map-land); stroke-width: 1.5; transition: r .2s; }
+.map .bin.ok { fill: var(--green); }
+.map .bin.soon { fill: var(--amber); }
+.map .bin.full { fill: var(--red); }
+.map .bin.off { fill: var(--grey); }
+.map .bin.fire { fill: var(--red); }
+.map .bin.sel { stroke: var(--fg); stroke-width: 2.5; }
+.map .ring { fill: none; stroke: var(--red); stroke-width: 2; animation: ring 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.map .livering { fill: none; stroke: var(--lime); stroke-width: 2; stroke-dasharray: 3 3; }
+@keyframes ring { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
+.map .route { fill: none; stroke: var(--blue); stroke-dasharray: 6 5; opacity: .8; stroke-linejoin: round; }
+.map .depot { fill: none; stroke: var(--blue); stroke-width: 1.5; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-top: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.tip { position: absolute; pointer-events: none; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px; z-index: 5; white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.tip b { font-family: var(--font-mono); }
+@media (prefers-reduced-motion: reduce) { .map .ring, .pill.live i, .flow-dot { animation: none !important; } }
+
+/* Feed */
+.feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 520px; overflow: auto; }
+.feed li { display: grid; grid-template-columns: 4px 1fr auto; gap: 10px; padding: 10px 2px; border-top: 1px solid var(--line); cursor: pointer; }
+.feed li:first-child { border-top: 0; }
+.feed li:hover { background: var(--panel-2); }
+.feed .sev { border-radius: 2px; }
+.feed .sev.fire { background: var(--red); }
+.feed .sev.full { background: var(--amber); }
+.feed .sev.done { background: var(--green); }
+.feed .sev.off { background: var(--grey); }
+.feed .sev.info { background: var(--blue); }
+.feed .t1 { font-weight: 600; font-size: 13px; }
+.feed .t2 { font-size: 12px; color: var(--muted); }
+.feed time { font-family: var(--font-mono); font-size: 11px; color: var(--faint); }
+.feed li.new { animation: flash 1.2s; }
+@keyframes flash { from { background: rgba(123,228,149,.12); } }
+
+/* Charts */
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .gridl { stroke: var(--line); stroke-width: 1; }
+.chart .axis { fill: var(--faint); font-family: var(--font-mono); font-size: 10px; }
+.chart .lbl { fill: var(--muted); font-size: 11px; font-family: var(--font-body); }
+.chart .val { fill: var(--fg); font-family: var(--font-mono); font-size: 11px; }
+
+/* Table */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.toolbar input, .toolbar select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0; }
+.toolbar input { flex: 1 1 220px; }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--panel-2); }
+.bar { width: 110px; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+.bar > i { display: block; height: 100%; border-radius: 3px; }
+.tag { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+.tag.ok { background: rgba(43,192,102,.14); color: var(--green); }
+.tag.soon { background: rgba(242,169,59,.14); color: var(--amber); }
+.tag.full { background: rgba(255,93,93,.14); color: var(--red); }
+.tag.fire { background: var(--red); color: #1a0606; }
+.tag.off { background: rgba(94,114,104,.2); color: var(--muted); }
+.tag.live { background: rgba(123,228,149,.14); color: var(--lime); }
+
+/* Bin card */
+.bin-hero { display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px; gap: 18px; }
+@media (max-width: 1180px) { .bin-hero { grid-template-columns: 200px minmax(0, 1fr); } .bin-hero > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .bin-hero { grid-template-columns: 1fr; } }
+.binviz { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.binviz .pct { font-family: var(--font-display); font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sensors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border-radius: 12px; overflow: hidden; }
+@media (max-width: 640px) { .sensors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sensor { background: var(--panel); padding: 14px; min-width: 0; }
+.sensor .l { font-size: 12px; color: var(--muted); }
+.sensor .v { font-family: var(--font-mono); font-size: 18px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.sensor .s { font-size: 11px; color: var(--faint); margin-top: 2px; }
+.sensor.crit .v { color: var(--red); }
+.sensor.good .v { color: var(--lime); }
+.facts { display: flex; flex-direction: column; gap: 0; }
+.facts div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.facts div:first-child { border-top: 0; }
+.facts span:first-child { color: var(--muted); }
+.facts span:last-child { text-align: right; font-weight: 600; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; font-weight: 600; font-size: 13px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--lime); color: #0A1A10; border-color: var(--lime); }
+.btn.danger { color: var(--red); border-color: rgba(255,93,93,.4); }
+pre.json { margin: 0; background: #06100C; border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; overflow-x: auto; color: var(--muted); }
+pre.json .k { color: var(--blue); }
+pre.json .n { color: var(--lime); }
+pre.json .b { color: var(--amber); }
+.firebar { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 14px; background: rgba(255,93,93,.12); border: 1px solid rgba(255,93,93,.45); color: var(--fg); }
+.firebar b { color: var(--red); }
+.firebar[hidden] { display: none; }
+
+/* Trucks */
+.trucks { display: flex; flex-direction: column; gap: 10px; }
+.truckc { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.truckc .h { display: flex; align-items: center; gap: 10px; }
+.truckc .h b { font-family: var(--font-mono); }
+.truckc .h .r { margin-left: auto; }
+.prog { height: 5px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--blue); border-radius: 3px; transition: width .6s; }
+.stops { display: flex; flex-wrap: wrap; gap: 4px; }
+.stops span { font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; border-radius: 5px; background: var(--panel-2); color: var(--muted); }
+.stops span.done { text-decoration: line-through; opacity: .5; }
+.stops span.next { background: rgba(99,176,255,.18); color: var(--blue); }
+
+/* Chips */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 99px; padding: 6px 13px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.chips button.on { border-color: var(--lime); color: var(--lime); }
+
+/* Ecosystem */
+.flowwrap { overflow-x: auto; }
+svg.flow { width: 100%; min-width: 760px; height: auto; display: block; }
+.flow .node rect { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.5; }
+.flow .node.core rect { stroke: var(--lime); }
+.flow .node.dev rect { stroke-dasharray: 5 4; }
+.flow .t { fill: var(--fg); font-family: var(--font-display); font-size: 14px; font-weight: 500; }
+.flow .s { fill: var(--muted); font-family: var(--font-body); font-size: 12px; }
+.flow .m { fill: var(--lime); font-family: var(--font-mono); font-size: 11px; }
+.flow .edge { fill: none; stroke: var(--line); stroke-width: 2; }
+.flow-dot { fill: var(--lime); }
+.layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 1000px) { .layers { grid-template-columns: 1fr; } }
+.layer h3 { margin-bottom: 4px; }
+.layer ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.status-row { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 9px 0; border-top: 1px solid var(--line); }
+.status-row:first-of-type { border-top: 0; }
+.status-row .r { margin-left: auto; }
+
+.note { font-size: 12px; color: var(--faint); }
+
+/* Control panel for SB-0001 */
+.ctrlbox { display: flex; flex-direction: column; gap: 18px; }
+.ctrl-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.ctrl-head .pinrow { margin-left: auto; }
+.ctrlbox h4 { margin: 0 0 12px; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; font-family: var(--font-mono); }
+.cstate { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.cstate div { background: var(--panel-2); padding: 10px 14px; min-width: 0; }
+.cstate span { display: block; font-size: 11px; color: var(--muted); }
+.cstate b { display: block; font-family: var(--font-mono); font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cstate .good b { color: var(--lime); } .cstate .crit b { color: var(--red); } .cstate .warn b { color: var(--amber); }
+@media (max-width: 1000px) { .cstate { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ctrl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+@media (max-width: 900px) { .ctrl { grid-template-columns: 1fr; } }
+.cpane { border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; min-width: 0; }
+.bigbtns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bigbtns .btn { padding: 16px 6px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; }
+.bigbtns .btn:disabled { opacity: .45; cursor: not-allowed; }
+.msg { font-size: 12px; min-height: 18px; margin: 8px 0 6px; }
+.msg.err { color: var(--red); }
+.msg.ok { color: var(--lime); }
+.cmdlist { list-style: none; margin: 0; padding: 0; font-size: 13px; display: flex; flex-direction: column; }
+.cmdlist li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.cmdlist li:first-child { border-top: 0; }
+.cmdlist time { font-family: var(--font-mono); font-size: 12px; color: var(--faint); }
+.cmdlist .r { margin-left: auto; }
+.cmdlist .empty { color: var(--faint); }
+.form { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .fgrid { grid-template-columns: 1fr; } }
+.fcell { display: flex; flex-direction: column; gap: 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 13px; font-weight: 600; min-width: 0; }
+.fcell small { font-size: 11px; font-weight: 400; color: var(--faint); }
+.inp { display: flex; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding-right: 10px; }
+.inp:focus-within { border-color: var(--lime); }
+.inp input { flex: 1; min-width: 0; background: transparent; border: 0; padding: 8px 10px; font-family: var(--font-mono); font-size: 16px; outline: none; }
+.inp i { font-style: normal; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.switch { position: relative; width: 50px; height: 28px; margin: 4px 0; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); transition: .2s; pointer-events: none; }
+.switch span::after { content: ""; position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: .2s; }
+.switch input:checked + span { background: rgba(123,228,149,.2); border-color: var(--lime); }
+.switch input:checked + span::after { transform: translateX(22px); background: var(--lime); }
+.switch input:focus-visible + span { outline: 2px solid var(--lime); outline-offset: 2px; }
+.savebar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: auto; }
+.sync { font-size: 12px; margin: 0; flex: 1; min-width: 180px; }
+.pinrow[hidden] { display: none; }
+.pinrow { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.pinrow input { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; width: 110px; font-family: var(--font-mono); }
+.sthead { display: flex; gap: 10px; flex-wrap: wrap; }
+.sthead span { text-transform: none; letter-spacing: 0; font-family: var(--font-body); font-weight: 400; }
+.stats4 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1000px) { .stats4 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .stats4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stats4 div:last-child { grid-column: 1 / -1; } }
+.fcell.wide { grid-column: 1 / -1; }
+.lockrow { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.lockrow.times { justify-content: flex-start; font-weight: 400; color: var(--muted); }
+.lockrow.times .inp { flex: 1; max-width: 130px; padding-right: 0; }
+.lockrow.times input { color-scheme: dark; }
+.otabar { display: flex; gap: 8px; }
+.otabar input { flex: 1; min-width: 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-family: var(--font-mono); font-size: 13px; }
+.bigbtns .btn.on { border-color: var(--amber); color: var(--amber); }
+.bigbtns .btn.confirm { border-color: var(--red); color: var(--red); }
+.cmdlist li { flex-wrap: wrap; }
+.cmdlist .cmsg { flex-basis: 100%; font-size: 12px; color: var(--muted); padding-left: 52px; }
+.stats4 div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.stats4 b { display: block; font-family: var(--font-display); font-size: 26px; font-variant-numeric: tabular-nums; }
+.stats4 span { font-size: 12px; color: var(--muted); }
+
+/* ===== CRM ===== */
+.userchip { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fg); }
+.userchip:empty { display: none; }
+.ava { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; font: 700 13px var(--font-display); color: #06150c; background: var(--c, var(--lime)); flex: none; }
+.ava.sm { width: 24px; height: 24px; border-radius: 8px; font-size: 10px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: 12px; }
+.dtag { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dtag i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.team-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px; gap: 2px; }
+.seg button { background: none; border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 600; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.seg button.on { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
+.seg button b { font-family: var(--font-mono); font-weight: 600; color: var(--faint); margin-left: 4px; }
+.team-head .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.dcard { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden; }
+.dcard::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--c); }
+.dcard.off { opacity: .6; }
+.dcard header { display: flex; align-items: center; gap: 12px; }
+.dcard header b { display: block; font-size: 15px; }
+.dcard header small { color: var(--muted); font-size: 12px; }
+.dcard header > div { flex: 1; min-width: 0; }
+.dcard header small { display: block; }
+.dstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dstats div { background: var(--panel-2); border-radius: 12px; padding: 10px; }
+.dstats b { display: block; font: 700 20px var(--font-display); font-variant-numeric: tabular-nums; }
+.dstats span { font-size: 11px; color: var(--muted); }
+.dmeta { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
+.dmeta .mono { color: var(--fg); }
+.dcard footer { display: flex; gap: 8px; margin-top: auto; }
+.dcard footer .btn { flex: 1; padding: 8px 6px; }
+.addcard { border: 1.5px dashed var(--line); border-radius: 18px; display: grid; place-items: center; min-height: 200px; background: none; color: var(--muted); font-weight: 600; gap: 8px; align-content: center; }
+.addcard:hover { border-color: var(--lime); color: var(--lime); }
+.addcard svg { width: 30px; height: 30px; }
+.bulkbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: rgba(123,228,149,.08); border: 1px solid rgba(123,228,149,.3); margin-bottom: 12px; font-size: 13px; }
+.bulkbar select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+.crmtbl td { vertical-align: middle; }
+.crmtbl select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 170px; font-size: 12px; }
+.crmtbl input[type=checkbox], .bulkbar input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--lime); }
+.iconbtn { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; width: 32px; height: 32px; display: inline-grid; place-items: center; color: var(--muted); }
+.iconbtn:hover { color: var(--fg); border-color: var(--muted); }
+.iconbtn.danger:hover { color: var(--red); border-color: var(--red); }
+.iconbtn svg { width: 16px; height: 16px; }
+.more { display: block; margin: 14px auto 0; }
+.loglist { list-style: none; margin: 0; padding: 0; }
+.loglist li { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.loglist li:first-child { border-top: 0; }
+.loglist time { font-family: var(--font-mono); font-size: 11px; color: var(--faint); }
+.loglist b { font-weight: 600; color: var(--lime); }
+/* login */
+.login { max-width: 440px; margin: 20px auto; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.login h2 { font-size: 20px; }
+.login .seg { width: 100%; } .login .seg button { flex: 1; }
+.lfield { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.lfield input, .lfield select, .lfield textarea { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; font-size: 16px; font-weight: 400; width: 100%; }
+.lfield input:focus, .lfield select:focus, .lfield textarea:focus { border-color: var(--lime); outline: none; }
+.lfield small { font-weight: 400; color: var(--faint); font-size: 11px; }
+.err { color: var(--red); font-size: 13px; min-height: 18px; margin: 0; }
+.drvpick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.drvpick label { display: flex; align-items: center; gap: 8px; padding: 9px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font-size: 13px; font-weight: 500; }
+.drvpick input { position: absolute; opacity: 0; }
+.drvpick label:has(input:checked) { border-color: var(--lime); background: rgba(123,228,149,.08); }
+/* modal */
+.modal-bg { position: fixed; inset: 0; z-index: 120; background: rgba(2,8,5,.6); backdrop-filter: blur(4px); display: grid; place-items: center; padding: 16px; }
+.modal-bg[hidden] { display: none; }
+.modal { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.6); animation: up .3s cubic-bezier(.2,1.3,.4,1); }
+.modal h2 { font-size: 18px; }
+.mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mgrid .full { grid-column: 1 / -1; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatches label { width: 30px; height: 30px; border-radius: 10px; background: var(--c); cursor: pointer; position: relative; }
+.swatches input { position: absolute; opacity: 0; }
+.swatches label:has(input:checked) { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--fg); }
+.minimap { width: 100%; height: auto; border-radius: 12px; background: var(--map-land); cursor: crosshair; display: block; }
+.minimap polygon { fill: var(--map-district); stroke: var(--line); stroke-width: 2; }
+.minimap polygon.on { fill: #1d3a2c; }
+.minimap text { fill: var(--faint); font: 600 22px var(--font-mono); }
+.mactions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+/* driver view */
+.dhero { background: linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, var(--panel)), var(--panel)); border: 1px solid var(--line); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.dhero header { display: flex; align-items: center; gap: 12px; }
+.dhero h2 { font-size: 20px; }
+.stopc { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.stopc.next { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime) inset; }
+.stopc .bar { width: 100%; height: 8px; margin: 0; }
+.stopc .acts { grid-column: 1 / -1; display: flex; gap: 8px; }
+.stopc .acts .btn { flex: 1; }
+.stops-list { display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 700px) {
+  .team-head .seg { width: 100%; overflow-x: auto; } .team-head .seg button { flex: 1; padding: 8px 8px; }
+  .team-head .r { margin-left: 0; width: 100%; } .team-head .r .btn { flex: 1; }
+  .dgrid { grid-template-columns: 1fr; }
+  .crmtbl thead { display: none; }
+  .crmtbl, .crmtbl tbody { display: block; }
+  .crmtbl tr { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); align-items: center; }
+  .crmtbl td { padding: 0; border: 0; white-space: normal; }
+  .crmtbl .k-chk { grid-row: 1; } .crmtbl .k-id { grid-row: 1; font-weight: 600; } .crmtbl .k-act { grid-row: 1; grid-column: 3; display: flex; gap: 6px; }
+  .crmtbl .k-addr { grid-column: 1 / -1; font-size: 13px; } .crmtbl .k-kind { display: none; }
+  .crmtbl .k-d { grid-column: 1 / -1; font-size: 12px; color: var(--muted); } .crmtbl .k-fill { grid-column: 1 / -1; font-size: 12px; display: flex; align-items: center; } .crmtbl .k-fill .bar { flex: 1; height: 8px; }
+  .crmtbl .k-drv { grid-column: 1 / -1; } .crmtbl .k-drv select { max-width: none; width: 100%; padding: 9px; font-size: 14px; }
+  .modal-bg { place-items: end center; padding: 0; }
+  .modal { width: 100%; border-radius: 24px 24px 0 0; max-height: 92vh; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .mgrid { grid-template-columns: 1fr; }
+}
+
+/* Floating tab bar (phones only) */
+.tabbar, .sheet, .sheet-bg { display: none; }
+@media (max-width: 900px) {
+  .nav { display: none !important; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; position: fixed; z-index: 80;
+    left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    height: 66px; padding: 0 6px; border-radius: 24px; background: rgba(20,42,32,.78); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid rgba(123,228,149,.14); box-shadow: 0 18px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05); }
+  .tabbar > a, .tabbar > button { position: relative; z-index: 1; height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    color: var(--muted); text-decoration: none; background: none; border: 0; padding: 0; font-size: 10.5px; font-weight: 600; letter-spacing: .01em; -webkit-tap-highlight-color: transparent; }
+  .tabbar svg { width: 23px; height: 23px; transition: transform .35s cubic-bezier(.3,1.6,.5,1); }
+  .tabbar span { transition: color .2s, opacity .2s; }
+  .tabbar .on { color: var(--lime); }
+  .tabbar .on:not(.tb-main) svg { transform: translateY(-2px) scale(1.1); }
+  .tabbar > :active svg { transform: scale(.88); }
+  .tb-blob { position: absolute; z-index: 0; top: 9px; left: 0; width: 56px; height: 48px; border-radius: 16px; background: rgba(123,228,149,.12);
+    box-shadow: inset 0 0 0 1px rgba(123,228,149,.22); transition: transform .45s cubic-bezier(.3,1.4,.5,1), opacity .25s; opacity: 0; }
+  .tb-blob.show { opacity: 1; }
+  .tb-main { justify-content: flex-end !important; padding-bottom: 8px !important; }
+  .tb-main i { position: absolute; top: -22px; left: 50%; width: 58px; height: 58px; margin-left: -29px; border-radius: 20px; display: grid; place-items: center;
+    background: linear-gradient(145deg, #9BF0AE, #2BC066); color: #06210F; box-shadow: 0 10px 24px rgba(43,192,102,.45), 0 0 0 5px var(--bg);
+    transition: transform .35s cubic-bezier(.3,1.6,.5,1), border-radius .35s; }
+  .tb-main i svg { width: 26px; height: 26px; }
+  .tb-main.on i { transform: translateY(-3px) rotate(45deg); border-radius: 50%; }
+  .tb-main.on i svg { transform: rotate(-45deg); }
+  .tb-main.on span { color: var(--lime); }
+  .tb-badge { position: absolute; top: 9px; left: 50%; margin-left: 5px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #1a0606;
+    font: 700 10px/17px var(--font-mono); text-align: center; box-shadow: 0 0 0 2px rgba(20,42,32,1); animation: pop 1.6s infinite; }
+  .tb-badge[hidden] { display: none; }
+  @keyframes pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+  .sheet-bg { display: block; position: fixed; inset: 0; z-index: 85; background: rgba(2,8,5,.55); backdrop-filter: blur(3px); animation: fade .25s; }
+  .sheet-bg[hidden], .sheet[hidden] { display: none; }
+  .sheet { display: flex; flex-direction: column; gap: 8px; position: fixed; z-index: 90; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px 14px; border-radius: 26px; background: var(--panel); border: 1px solid var(--line);
+    box-shadow: 0 24px 60px rgba(0,0,0,.6); animation: up .35s cubic-bezier(.2,1.3,.4,1); }
+  .sheet-grip { width: 38px; height: 4px; border-radius: 2px; background: var(--line); align-self: center; margin-bottom: 4px; }
+  .sh-item { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; text-decoration: none; color: var(--fg); background: var(--panel-2); }
+  .sh-item:active { transform: scale(.98); }
+  .sh-item.on { box-shadow: inset 0 0 0 1px var(--lime); }
+  .sh-item i { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); flex: none; }
+  .sh-item i svg { width: 22px; height: 22px; }
+  .sh-item b { display: block; font-size: 15px; }
+  .sh-item small { color: var(--muted); font-size: 12px; }
+  .sh-speed { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 8px 4px 0; font-size: 12px; color: var(--muted); }
+  .sh-speed .speed { width: 150px; }
+  @keyframes up { from { transform: translateY(30px); opacity: 0; } }
+  @keyframes fade { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .tabbar *, .tb-blob, .sheet, .tb-badge { animation: none !important; transition: none !important; } }
+}
+
+/* Mobile: compact top bar + bottom tab bar */
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; height: auto; flex-direction: row; align-items: center; padding: 12px max(16px, env(safe-area-inset-right, 0px)) 4px max(16px, env(safe-area-inset-left, 0px)); gap: 12px; border-right: 0; background: var(--bg); }
+  .brand small { display: block; }
+  .side-foot { display: none; }
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; flex-direction: row; justify-content: space-around; gap: 0; background: rgba(15,31,24,.97); backdrop-filter: blur(12px); border-top: 1px solid var(--line);
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px)); }
+  .nav a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 6px 0 4px; border-radius: 10px; font-size: 10px; font-weight: 600; position: relative; }
+  .nav a svg { display: block; width: 21px; height: 21px; }
+  .nav a .t { display: none; }
+  .nav a .ts { display: block; }
+  .nav a.on { box-shadow: none; color: var(--lime); background: transparent; }
+  .nav .count { position: absolute; top: 0; left: 50%; margin-left: 4px; font-size: 9px; padding: 0 5px; }
+  .top { position: sticky; top: env(safe-area-inset-top, 0px); padding: 8px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); gap: 8px; }
+  .top .crumbs { display: none; }
+  h1, .top h1 { font-size: 19px; }
+  .top-right { margin-left: 0; width: 100%; gap: 6px; }
+  .top-right .clock { margin-left: auto; font-size: 11px; color: var(--muted); }
+  .pill { font-size: 11px; padding: 4px 9px; }
+  .content { padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(110px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); gap: 14px; }
+  .view { gap: 14px; }
+  .grid { gap: 14px; }
+  .box { padding: 14px; border-radius: 14px; }
+}
+@media (max-width: 700px) {
+  /* KPI */
+  .kpi { padding: 12px 14px; }
+  .kpi .v { font-size: 22px; }
+  .kpi .s { font-size: 11px; }
+  /* fire bar */
+  .firebar { flex-wrap: wrap; gap: 10px; padding: 12px 14px; font-size: 13px; }
+  .firebar > div { flex: 1 1 200px; }
+  .firebar .btn { margin-left: 0 !important; width: 100%; }
+  svg.map { aspect-ratio: 1 / 1; max-height: 460px; }
+  .maphint { display: block; font-size: 11px; color: var(--faint); margin: 6px 0 0; text-align: center; }
+  .box-head .chips { margin-left: 0; width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+  .box-head .chips button { flex: none; }
+  .legend { gap: 6px 12px; font-size: 11px; }
+  .feed { max-height: 420px; }
+  /* bins table -> cards */
+  .tbl table, .tbl tbody { display: block; }
+  #rows ~ thead, .tbl thead { display: none; }
+  #rows tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+  #rows td { padding: 0; border: 0; white-space: normal; }
+  #rows .c-id { grid-column: 1; font-weight: 600; }
+  #rows .c-st { grid-column: 2; grid-row: 1; justify-self: end; }
+  #rows .c-addr { grid-column: 1 / -1; font-size: 13px; }
+  #rows .c-fill { grid-column: 1 / -1; display: flex; align-items: center; }
+  #rows .c-fill .bar { flex: 1; height: 8px; }
+  #rows .c-d { grid-column: 1; font-size: 12px; color: var(--muted); }
+  #rows .c-eta { grid-column: 2; font-size: 12px; color: var(--muted); text-align: right; }
+  #rows .c-op, #rows .c-rs { display: none; }
+  #rows .c-drv { grid-column: 1 / -1; font-size: 12px; }
+  .toolbar select { flex: 1 1 45%; }
+  /* tables that stay tables */
+  #distRows td, #distRows ~ * { white-space: nowrap; }
+  /* bin card */
+  #binTitle { font-size: 20px !important; }
+  .vhead > .btns { margin-left: 0 !important; width: 100%; }
+  .vhead > .btns .btn { flex: 1; }
+  .binviz { flex-direction: row; justify-content: center; gap: 16px; }
+  .binviz svg { width: 110px; height: 140px; }
+  .binviz .pct { font-size: 34px; }
+  .sensor { padding: 12px; }
+  .sensor .v { font-size: 16px; }
+  pre.json { font-size: 11px; }
+  /* on the phone the remote goes right under the bin title */
+  [data-view="bin"] > * { order: 4; }
+  [data-view="bin"] > .firebar { order: 0; }
+  [data-view="bin"] > .vhead { order: 1; }
+  [data-view="bin"] > #ctrlBox { order: 2; }
+  [data-view="bin"] > .bin-hero { order: 3; }
+  /* control panel */
+  .ctrl-head .pinrow { margin-left: 0; width: 100%; }
+  .ctrl-head .pinrow input { flex: 1; }
+  .cstate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cstate b { font-size: 14px; }
+  .cpane { padding: 14px; }
+  .bigbtns .btn { padding: 14px 4px; font-size: 12px; }
+  .fgrid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .fcell { padding: 10px; }
+  .fcell small { display: none; }
+  .inp input { font-size: 16px; padding: 8px; }
+  .savebar .btn { width: 100%; }
+  .stats4 { gap: 8px; }
+  .stats4 b { font-size: 22px; }
+  /* trucks */
+  .truckc .h { flex-wrap: wrap; }
+  /* ecosystem */
+  .flowwrap { padding: 8px; }
+}
+</style>
+
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="#overview" aria-label="SmartBin Cloud">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="9" width="18" height="20" rx="3" fill="#2BC066"/><rect x="5" y="5" width="22" height="4" rx="2" fill="#7BE495"/><rect x="13" y="2.5" width="6" height="3" rx="1.5" fill="#7BE495"/><path d="M11 22c3-1 6-4 10-9" stroke="#0A1A10" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+      <div><b>Smart<span>Bin</span></b><small>Cloud · Алматы</small></div>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#overview" data-v="overview"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><span class="t">Карта города</span><span class="ts">Карта</span></a>
+      <a href="#bins" data-v="bins"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span class="t">Урны</span><span class="ts">Урны</span></a>
+      <a href="#bin" data-v="bin"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span class="t">Карточка урны</span><span class="ts">Урна</span></a>
+      <a href="#routes" data-v="routes"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="12" height="9" rx="1"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="t">Маршруты</span><span class="ts">Рейсы</span></a>
+      <a href="#alerts" data-v="alerts"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><span class="t">Тревоги</span><span class="ts">Тревоги</span><span class="count" id="navFire" hidden>0</span></a>
+      <a href="#team" data-v="team"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 5.4"/></svg><span class="t" id="navTeamT">Команда</span><span class="ts">Команда</span></a>
+      <a href="#analytics" data-v="analytics"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="t">Аналитика</span><span class="ts">Отчёты</span></a>
+      <a href="#ecosystem" data-v="ecosystem"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="19" r="2"/><path d="M6 6l4 4M18 6l-4 4M6 18l4-4M18 18l-4-4"/></svg><span class="t">Экосистема</span><span class="ts">Схема</span></a>
+    </nav>
+    <div class="side-foot">
+      <div class="userchip" id="userChip"></div>
+      <div>Демо-ускорение времени</div>
+      <div class="speed" id="speed">
+        <button data-s="1">×1</button><button data-s="60">×60</button><button data-s="300" class="on">×300</button>
+      </div>
+      <div class="note">311 урн смоделированы. SB-0001 это настоящий стенд команды на ESP32.</div>
+    </div>
+  </aside>
+
+  <nav class="tabbar" id="tabbar" aria-label="Разделы">
+    <span class="tb-blob" id="tbBlob" aria-hidden="true"></span>
+    <a href="#overview" data-t="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><span>Карта</span></a>
+    <a href="#bins" data-t="bins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span>Урны</span></a>
+    <a href="#bin" data-t="bin" class="tb-main" aria-label="Пульт стенда SB-0001"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></i><span>Пульт</span></a>
+    <a href="#team" data-t="team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 5.4"/></svg><span id="tbTeamT">Команда</span></a>
+    <button type="button" data-t="more" id="tbMore" aria-haspopup="dialog" aria-expanded="false"><b class="tb-badge" id="tbFire" hidden>0</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Ещё</span></button>
+  </nav>
+  <div class="modal-bg" id="modalBg" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+  <div class="sheet-bg" id="sheetBg" hidden></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Ещё разделы" hidden>
+    <span class="sheet-grip" aria-hidden="true"></span>
+    <a href="#alerts" class="sh-item"><i style="--c:var(--red)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></i><span><b>Тревоги</b><small id="shFire">огонь, полные урны, связь</small></span></a>
+    <a href="#routes" class="sh-item"><i style="--c:var(--blue)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="12" height="9" rx="1"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></i><span><b>Маршруты</b><small>мусоровозы и остановки</small></span></a>
+    <a href="#analytics" class="sh-item"><i style="--c:var(--lime)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></i><span><b>Аналитика</b><small>экономия рейсов и топлива</small></span></a>
+    <a href="#ecosystem" class="sh-item"><i style="--c:var(--amber)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="19" r="2"/><path d="M6 6l4 4M18 6l-4 4M6 18l4-4M18 18l-4-4"/></svg></i><span><b>Экосистема</b><small>как устроен SmartBin</small></span></a>
+    <div class="sh-speed"><span>Демо-ускорение времени</span><div class="speed" id="speed2"><button data-s="1">×1</button><button data-s="60">×60</button><button data-s="300" class="on">×300</button></div></div>
+  </div>
+
+  <div class="main">
+    <header class="top">
+      <div>
+        <div class="crumbs" id="crumbs">Диспетчерская · Алматы</div>
+        <h1 id="vtitle">Карта города</h1>
+      </div>
+      <div class="top-right">
+        <span class="pill crit" id="pillFire" hidden><i></i><span>Пожар</span></span>
+        <span class="pill off" id="pillLive"><i></i><span>Стенд: симуляция</span></span>
+        <span class="clock" id="clock">--:--</span>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ===== Overview ===== -->
+      <section class="view" data-view="overview">
+        <div class="firebar" id="fireBar" hidden></div>
+        <div class="kpis">
+          <div class="kpi"><div class="l">Урн на связи</div><div class="v" id="kOnline">–</div><div class="s" id="kOnlineS">из 312</div></div>
+          <div class="kpi warn"><div class="l">Полные, ждут вывоза</div><div class="v" id="kFull">–</div><div class="s">заполнение от 80%</div></div>
+          <div class="kpi crit"><div class="l">Пожар в баке</div><div class="v" id="kFire">–</div><div class="s">крышка заблокирована</div></div>
+          <div class="kpi"><div class="l">Средняя заполненность</div><div class="v" id="kAvg">–</div><div class="s">по городу</div></div>
+          <div class="kpi"><div class="l">Машин на линии</div><div class="v" id="kTrucks">–</div><div class="s" id="kTrucksS">–</div></div>
+          <div class="kpi good"><div class="l">Вывезено сегодня</div><div class="v" id="kDone">–</div><div class="s">по графику было бы 312</div></div>
+        </div>
+        <div class="grid g-map">
+          <div class="box">
+            <div class="box-head"><h3>Урны на карте</h3><span class="muted" style="font-size:12px">нажмите на точку, чтобы открыть урну</span>
+              <div class="chips r" id="mapFilter"><button data-f="all" class="on">Все</button><button data-f="full">Полные</button><button data-f="fire">Огонь</button><button data-f="off">Нет связи</button></div>
+            </div>
+            <div class="mapwrap" id="mapScroll"><svg class="map" id="mapMain" viewBox="0 0 1000 620" role="img" aria-label="Карта Алматы с урнами"></svg><div class="mapctl"><button type="button" data-z="in" aria-label="Приблизить">+</button><button type="button" data-z="out" aria-label="Отдалить">−</button><button type="button" data-z="fit" aria-label="Весь город"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div><div class="mapzoom"></div><div class="tip" id="tip" hidden></div></div><p class="maphint">Двигайте карту пальцем, двумя пальцами меняйте масштаб</p>
+            <div class="legend"><span><i style="background:var(--green)"></i>Есть место</span><span><i style="background:var(--amber)"></i>Скоро 50–79%</span><span><i style="background:var(--red)"></i>Полная ≥ 80% или огонь</span><span><i style="background:var(--grey)"></i>Нет связи</span><span><i style="background:var(--blue)"></i>Машина: буква водителя</span><span><i style="background:transparent;border:2px solid var(--muted)"></i>Число: скопление урн</span><span><i style="border:2px dashed var(--lime);background:transparent"></i>Стенд SB-0001</span></div>
+          </div>
+          <div class="box">
+            <div class="box-head"><h3>Лента событий</h3><a class="r" href="#alerts" style="font-size:12px">Все</a></div>
+            <ul class="feed" id="feedShort"></ul>
+          </div>
+        </div>
+        <div class="grid g-2">
+          <div class="box"><div class="box-head"><h3>Заполненность по районам</h3><span class="r muted" style="font-size:12px">средняя, %</span></div><svg class="chart" id="chDistricts" viewBox="0 0 560 280"></svg></div>
+          <div class="box"><div class="box-head"><h3>Средняя заполненность по городу</h3><span class="r muted" style="font-size:12px">последние 24 часа</span></div><svg class="chart" id="chCity" viewBox="0 0 560 280"></svg></div>
+        </div>
+      </section>
+
+      <!-- ===== Bins ===== -->
+      <section class="view" data-view="bins" hidden>
+        <div class="box">
+          <div class="toolbar">
+            <input id="q" type="search" placeholder="Номер урны или адрес" aria-label="Поиск">
+            <select id="fDistrict" aria-label="Район"><option value="all">Все районы</option></select>
+            <select id="fStatus" aria-label="Статус"><option value="all">Все статусы</option><option value="fire">Огонь</option><option value="full">Полные</option><option value="soon">Скоро</option><option value="ok">Есть место</option><option value="off">Нет связи</option></select>
+            <select id="fSort" aria-label="Сортировка"><option value="fill">Сначала полные</option><option value="eta">Скоро заполнятся</option><option value="id">По номеру</option></select>
+          </div>
+          <div class="tbl"><table><thead><tr><th>Урна</th><th>Адрес</th><th>Район</th><th>Водитель</th><th>Заполнение</th><th>Статус</th><th>Заполнится через</th><th>Открытий за сутки</th><th>Связь</th></tr></thead><tbody id="rows"></tbody></table></div>
+          <p class="note" id="rowsNote" style="margin-top:10px"></p>
+        </div>
+      </section>
+
+      <!-- ===== Bin card ===== -->
+      <section class="view" data-view="bin" hidden>
+        <div class="firebar" id="binFire" hidden></div>
+        <div class="vhead">
+          <div>
+            <div class="btns" style="margin-bottom:10px" id="binTags"></div>
+            <h1 id="binTitle" style="font-size:26px">SB-0001</h1>
+            <p id="binSub" class="muted"></p>
+          </div>
+          <div class="btns" style="margin-left:auto">
+            <button class="btn" id="bPrev">← Пред.</button>
+            <button class="btn" id="bNext">След. →</button>
+            <button class="btn" id="bLive">SB-0001</button>
+          </div>
+        </div>
+        <div class="bin-hero">
+          <div class="box binviz">
+            <svg id="binSvg" width="150" height="190" viewBox="0 0 150 190" aria-hidden="true"></svg>
+            <div class="pct" id="binPct">0%</div>
+            <div class="muted" id="binPctS" style="font-size:12px;text-align:center"></div>
+          </div>
+          <div class="box" style="display:flex;flex-direction:column;gap:14px">
+            <div class="box-head" style="margin:0"><h3>Датчики, последний пакет</h3><span class="r faint mono" id="binSeen" style="font-size:11px"></span></div>
+            <div class="sensors" id="sensors"></div>
+            <div class="btns" id="binActions"></div>
+          </div>
+          <div class="box">
+            <div class="box-head"><h3>Прогноз и вывоз</h3></div>
+            <div class="facts" id="binFacts"></div>
+          </div>
+        </div>
+        <div class="box ctrlbox" id="ctrlBox" hidden>
+          <div class="ctrl-head">
+            <div><h3>Пульт стенда SB-0001</h3><p class="muted" id="ctrlMode" style="font-size:12px;margin-top:2px"></p></div>
+            <div class="pinrow" id="pinRow"><label for="pin">PIN управления</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••••"></div>
+          </div>
+          <div class="cstate" id="ctrlState"></div>
+          <div class="ctrl">
+            <section class="cpane">
+              <h4>Управление</h4>
+              <div class="bigbtns">
+                <button class="btn" data-cmd="open" id="cOpen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h16M6 9l1 11h10l1-11"/><path d="M3 6l9-3 9 3" transform="rotate(-14 3 6)"/></svg>Открыть</button>
+                <button class="btn" data-cmd="close" id="cClose"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h16M6 9l1 11h10l1-11M3 6h18"/></svg>Закрыть</button>
+                <button class="btn" data-cmd="beep" id="cBeep"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>Сигнал</button>
+                <button class="btn" data-cmd="service_on" id="cService"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3"/><path d="M12 11v6M9.5 13.5L12 11l2.5 2.5"/></svg><span>Вынос мусора</span></button>
+                <button class="btn" data-cmd="selftest" id="cTest"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7 15h10"/></svg>Тест датчиков</button>
+                <button class="btn" data-cmd="reboot" id="cReboot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg><span>Перезагрузка</span></button>
+              </div>
+              <p class="msg" id="cMsg"></p>
+              <h4 style="margin-top:4px">Последние команды</h4>
+              <ul class="cmdlist" id="cmdList"></ul>
+              <h4 style="margin-top:18px">Прошивка по воздуху</h4>
+              <form class="otabar" id="otaForm">
+                <input id="otaUrl" type="url" placeholder="https://…/smartbin.bin" aria-label="Ссылка на файл прошивки .bin">
+                <button class="btn" type="submit">Обновить</button>
+              </form>
+              <p class="note" id="otaNote" style="margin-top:8px"></p>
+            </section>
+            <section class="cpane">
+              <h4>Настройки платы</h4>
+              <form class="form" id="setForm">
+                <div class="fgrid">
+                  <label class="fcell" for="sFull"><span>Порог «полная»</span><span class="inp"><input id="sFull" type="number" min="50" max="100" step="1"><i>%</i></span><small>крышка не откроется, придёт тревога</small></label>
+                  <label class="fcell" for="sWarn"><span>Порог «скоро полная»</span><span class="inp"><input id="sWarn" type="number" min="10" max="99" step="1"><i>%</i></span><small>предупреждение в Telegram и на сайте</small></label>
+                  <label class="fcell" for="sOpen"><span>Крышка открыта</span><span class="inp"><input id="sOpen" type="number" min="1" max="30" step="1"><i>сек</i></span><small>потом закрывается сама</small></label>
+                  <div class="fcell"><span>Звук пищалки</span><label class="switch"><input id="sSound" type="checkbox" aria-label="Звук пищалки"><span></span></label><small>SOS при огне звучит всегда</small></div>
+                  <div class="fcell wide"><div class="lockrow"><span>Ночная блокировка крышки</span><label class="switch"><input id="sLock" type="checkbox" aria-label="Ночная блокировка"><span></span></label></div>
+                    <div class="lockrow times"><label for="sFrom">с</label><span class="inp"><input id="sFrom" type="time"></span><label for="sTo">до</label><span class="inp"><input id="sTo" type="time"></span></div>
+                    <small>в это время крышка не открывается ни рукой, ни с сайта; время по Алматы</small></div>
+                </div>
+                <div class="savebar"><button class="btn primary" type="submit">Сохранить на плату</button><p class="sync muted" id="sSync"></p></div>
+              </form>
+            </section>
+          </div>
+          <div>
+            <h4 class="sthead">Статистика с момента включения <span class="faint" id="statsNote"></span></h4>
+            <div class="stats4" id="stats"></div>
+          </div>
+        </div>
+        <div class="grid g-2">
+          <div class="box"><div class="box-head"><h3 id="chBinT">Заполнение за 24 часа</h3><span class="r muted" style="font-size:12px" id="chBinS">резкое падение = вывоз</span></div><svg class="chart" id="chBin" viewBox="0 0 560 260"></svg></div>
+          <div class="box"><div class="box-head"><h3>Пакет данных от урны</h3><span class="r muted" style="font-size:12px">так плата отправляет состояние в облако</span></div><pre class="json" id="binJson"></pre></div>
+        </div>
+        <div class="box"><div class="box-head"><h3>История этой урны</h3></div><ul class="feed" id="binFeed" style="max-height:320px"></ul></div>
+      </section>
+
+      <!-- ===== Routes ===== -->
+      <section class="view" data-view="routes" hidden>
+        <div class="vhead"><p>Маршрут строится сам: машина едет только к урнам, которые заполнены от 80% или заполнятся до её приезда. Пустые урны пропускаются.</p></div>
+        <div class="grid g-map">
+          <div class="box"><div class="box-head"><h3>Мусоровозы на карте</h3></div><div class="mapwrap mapscroll2"><svg class="map" id="mapRoutes" viewBox="0 0 1000 620" role="img" aria-label="Карта маршрутов"></svg><div class="mapctl"><button type="button" data-z="in" aria-label="Приблизить">+</button><button type="button" data-z="out" aria-label="Отдалить">−</button><button type="button" data-z="fit" aria-label="Весь город"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div><div class="mapzoom"></div><div class="tip" id="tip2" hidden></div></div><p class="maphint">Двигайте карту пальцем, двумя пальцами меняйте масштаб</p></div>
+          <div class="box"><div class="box-head"><h3>Машины</h3><span class="r muted" style="font-size:12px" id="trucksSum"></span></div><div class="trucks" id="trucks"></div></div>
+        </div>
+      </section>
+
+      <!-- ===== Alerts ===== -->
+      <section class="view" data-view="alerts" hidden>
+        <div class="box">
+          <div class="box-head"><div class="chips" id="alertFilter"><button data-f="all" class="on">Все</button><button data-f="fire">Огонь</button><button data-f="full">Полные</button><button data-f="done">Вывоз</button><button data-f="off">Связь</button></div><span class="r muted" style="font-size:12px">те же события уходят в Telegram-бот</span></div>
+          <ul class="feed" id="feedAll" style="max-height:none"></ul>
+        </div>
+      </section>
+
+      <!-- ===== Analytics ===== -->
+      <section class="view" data-view="analytics" hidden>
+        <div class="kpis k4" id="anKpis"></div>
+        <div class="grid g-2">
+          <div class="box"><div class="box-head"><h3>Вывезено баков в день</h3><span class="r muted" style="font-size:12px">по факту против графика, 30 дней</span></div><svg class="chart" id="chDays" viewBox="0 0 560 280"></svg></div>
+          <div class="box"><div class="box-head"><h3>Когда урны наполняются</h3><span class="r muted" style="font-size:12px">открытий крышки по часам, будний день</span></div><svg class="chart" id="chHours" viewBox="0 0 560 280"></svg></div>
+        </div>
+        <div class="box">
+          <div class="box-head"><h3>Районы</h3><span class="r muted" style="font-size:12px">считается по текущим данным</span></div>
+          <div class="tbl"><table><thead><tr><th>Район</th><th>Урн</th><th>Средняя заполненность</th><th>Полные</th><th>Вывезено сегодня</th><th>Пожаров за месяц</th></tr></thead><tbody id="distRows"></tbody></table></div>
+        </div>
+        <p class="note">Километры, топливо и CO₂ это оценка для демо: 35 л дизеля на 100 км, 310 ₸ за литр, 2,68 кг CO₂ на литр.</p>
+      </section>
+
+      <!-- ===== Ecosystem ===== -->
+      <section class="view" data-view="team" hidden>
+        <div id="teamRoot"></div>
+      </section>
+
+      <section class="view" data-view="ecosystem" hidden>
+        <div class="vhead"><p>SmartBin это не одна урна, а цепочка: датчик в баке, облако, которое собирает данные, и люди, которым эти данные нужны. Сплошная рамка значит, что часть уже работает; пунктир значит, что она в разработке.</p></div>
+        <p class="maphint" style="margin:0">Схему можно листать пальцем</p><div class="box flowwrap"><svg class="flow" id="flow" viewBox="0 0 1000 440" role="img" aria-label="Схема экосистемы SmartBin"></svg></div>
+        <div class="layers">
+          <div class="box layer"><h3>1. Урна</h3><p class="muted" style="font-size:13px">ESP32 и датчики прямо в баке</p>
+            <ul><li>Ультразвук HC-SR04 меряет, сколько места осталось</li><li>Датчик пламени ловит огонь, крышка блокируется</li><li>ИК-датчик открывает крышку на руку, серво SG90</li><li>OLED-экран и пищалка на самой урне</li><li>Отправляет пакет по Wi-Fi раз в 30 секунд</li></ul></div>
+          <div class="box layer"><h3>2. Облако</h3><p class="muted" style="font-size:13px">принимает пакеты и считает</p>
+            <ul><li>Хранит историю каждой урны</li><li>Прогнозирует, когда урна заполнится</li><li>Собирает маршрут только по полным урнам</li><li>Рассылает тревоги о пожаре за секунды</li><li>Отдаёт данные панели, боту и приложению</li></ul></div>
+          <div class="box layer"><h3>3. Люди</h3><p class="muted" style="font-size:13px">каждому своё окно в систему</p>
+            <ul><li>Диспетчер видит город на этой карте</li><li>Водитель получает маршрут в телефон</li><li>Дворник и охрана получают тревогу в Telegram</li><li>Акимат смотрит отчёты по районам</li><li>Жители находят ближайшую свободную урну</li></ul></div>
+        </div>
+        <div class="grid g-2">
+          <div class="box"><div class="box-head"><h3>Что уже работает</h3></div><div id="ecoStatus"></div></div>
+          <div class="box"><div class="box-head"><h3>Пакет со стенда SB-0001</h3><span class="r muted" style="font-size:12px" id="ecoJsonS"></span></div><pre class="json" id="ecoJson"></pre></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+"use strict";
+
+/* ---------- utils ---------- */
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+var R = rng(20261130);
+function pick(a) { return a[Math.floor(R() * a.length)]; }
+function $(id) { return document.getElementById(id); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function hm(t) { var d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function durH(h) { if (!isFinite(h) || h > 72) return "больше 3 суток"; if (h <= 0) return "уже полная"; var H = Math.floor(h), M = Math.round((h - H) * 60); return (H ? H + " ч " : "") + M + " мин"; }
+function pip(pt, poly) { var x = pt[0], y = pt[1], ins = false; for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) { var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1]; if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) ins = !ins; } return ins; }
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+/* ---------- city ---------- */
+var DISTRICTS = [
+  { name: "Алатауский", poly: [[20,20],[300,20],[300,200],[20,230]], lx: 70, ly: 60 },
+  { name: "Жетысуский", poly: [[300,20],[620,20],[620,190],[300,200]], lx: 380, ly: 60 },
+  { name: "Турксибский", poly: [[620,20],[980,20],[980,260],[700,220],[620,190]], lx: 760, ly: 60 },
+  { name: "Ауэзовский", poly: [[20,230],[300,200],[320,420],[20,440]], lx: 60, ly: 300 },
+  { name: "Алмалинский", poly: [[300,200],[560,195],[560,360],[320,360]], lx: 350, ly: 230 },
+  { name: "Медеуский", poly: [[560,195],[620,190],[700,220],[980,260],[980,500],[700,500],[640,360],[560,360]], lx: 790, ly: 330 },
+  { name: "Бостандыкский", poly: [[320,360],[640,360],[700,500],[380,520],[320,420]], lx: 420, ly: 395 },
+  { name: "Наурызбайский", poly: [[20,440],[320,420],[380,520],[20,540]], lx: 60, ly: 480 }
+];
+var STREETS = ["пр. Райымбека", "ул. Толе би", "пр. Абая", "пр. Аль-Фараби", "ул. Саина", "ул. Розыбакиева", "пр. Сейфуллина", "пр. Достык",
+  "ул. Жандосова", "ул. Сатпаева", "ул. Гоголя", "пр. Суюнбая", "ул. Майлина", "мкр. Самал", "ул. Шаляпина", "ул. Момышулы"];
+var TRUCKS_PLATES = ["031 KMZ 02", "118 AST 02", "442 ECO 02", "507 KMZ 02", "720 ALA 02", "905 BIN 02"];
+var KINDS = [["Двор", 240, 0.45], ["Остановка", 120, 0.2], ["Парк", 240, 0.15], ["ТРЦ", 1100, 0.08], ["Школа", 240, 0.07], ["Рынок", 1100, 0.05]];
+var DEPOTS = [{ x: 150, y: 120 }, { x: 820, y: 120 }, { x: 160, y: 340 }, { x: 470, y: 280 }, { x: 830, y: 400 }, { x: 520, y: 450 }];
+
+var START = Date.now();
+var sim = { now: START, speed: 300, day0: new Date(START).setHours(0, 0, 0, 0) };
+
+function diurnal(t) { var h = new Date(t).getHours() + new Date(t).getMinutes() / 60; return 0.25 + 1.1 * Math.exp(-Math.pow(h - 13, 2) / 14) + 0.7 * Math.exp(-Math.pow(h - 19.5, 2) / 5); }
+
+/* ---------- bins ---------- */
+var bins = [], byId = {};
+function kindPick() { var r = R(), a = 0; for (var i = 0; i < KINDS.length; i++) { a += KINDS[i][2]; if (r <= a) return KINDS[i]; } return KINDS[0]; }
+var perDistrict = [42, 38, 34, 46, 44, 40, 39, 28]; // = 311
+var n = 2;
+DISTRICTS.forEach(function (d, di) {
+  var xs = d.poly.map(function (p) { return p[0]; }), ys = d.poly.map(function (p) { return p[1]; });
+  var x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), y0 = Math.min.apply(0, ys), y1 = Math.max.apply(0, ys);
+  for (var k = 0; k < perDistrict[di]; k++) {
+    var p, tries = 0;
+    do { p = [x0 + 14 + R() * (x1 - x0 - 28), y0 + 14 + R() * (y1 - y0 - 28)]; tries++; } while ((!pip(p, d.poly) || Math.abs(p[0] - d.lx - 40) < 60 && Math.abs(p[1] - d.ly) < 14) && tries < 200);
+    var kd = kindPick();
+    var b = { id: "SB-" + String(n++).padStart(4, "0"), d: di, x: Math.round(p[0]), y: Math.round(p[1]),
+      addr: pick(STREETS) + ", " + (1 + Math.floor(R() * 220)), kind: kd[0], vol: kd[1],
+      rate: (kd[0] === "ТРЦ" || kd[0] === "Рынок" ? 4 : kd[0] === "Остановка" ? 3.2 : 2.2) * (0.6 + R() * 0.9),
+      fill: 0, opens: 0, rssi: -48 - Math.floor(R() * 40), fw: R() < 0.8 ? "1.4.2" : "1.3.9", online: true, fire: 0,
+      seen: START - Math.floor(R() * 30000), hist: [], live: false };
+    bins.push(b);
+  }
+});
+// the real ESP32 bench
+var LIVE = { id: "SB-0001", d: 6, x: 455, y: 470, addr: "Стенд команды SmartBin", kind: "Стенд", vol: 10, rate: 1.2, fill: 44, opens: 0,
+  rssi: -61, fw: "univer-tg", online: true, fire: 0, seen: START, hist: [], live: true, real: null, dist: 6.5, flameA: 180, ir: false, door: false };
+LIVE.cfg = { full_pct: 95, warn_pct: 80, open_sec: 3, sound: true };
+LIVE.ctl = { cmds: [], log: [], device: null, ver: 1, devVer: 1, seq: 0 };
+LIVE.stats = { opens: 13, fires: 1, fulls: 2, blocked: 1 };
+bins.unshift(LIVE);
+bins.forEach(function (b) { byId[b.id] = b; });
+
+// offline bins
+[17, 88, 143, 260].forEach(function (i) { var b = bins[i]; b.online = false; b.seen = START - (3 + R() * 20) * 3600e3; });
+
+// 24h history (48 half-hour points)
+bins.forEach(function (b) {
+  var v = R() * 60, t0 = START - 24 * 3600e3;
+  for (var i = 0; i <= 48; i++) {
+    var t = t0 + i * 1800e3;
+    if (i) v += b.rate * 0.5 * diurnal(t) * (0.7 + R() * 0.6);
+    if (v > 82 + R() * 14 && !b.live) { v = 2 + R() * 4; }
+    v = clamp(v, 0, 100);
+    b.hist.push({ t: t, v: v });
+  }
+  b.fill = b.hist[b.hist.length - 1].v;
+  if (b.live) { b.hist.forEach(function (h, i) { h.v = clamp(30 + i * 0.3 + Math.sin(i / 3) * 3, 0, 100); }); b.fill = 44; b.hist[48].v = 44; }
+  b.opens = Math.round(b.rate * 9 * (0.6 + R() * 0.8));
+});
+// make a handful of bins full to start realistic
+for (var i = 0; i < 22; i++) { var b0 = bins[1 + Math.floor(R() * (bins.length - 1))]; if (b0.online) { b0.fill = 80 + R() * 18; b0.hist[48].v = b0.fill; } }
+
+function status(b) { if (!b.online) return "off"; if (b.fire) return "fire"; var F = b.live ? LIVE.cfg.full_pct : 80, W = b.live ? LIVE.cfg.warn_pct : 50; if (b.fill >= F) return "full"; if (b.fill >= W) return "soon"; return "ok"; }
+var ST_LABEL = { off: "Нет связи", fire: "Огонь", full: "Полная", soon: "Скоро", ok: "Есть место" };
+var ST_COLOR = { off: "var(--grey)", fire: "var(--red)", full: "var(--red)", soon: "var(--amber)", ok: "var(--green)" };
+function eta(b) { return (80 - b.fill) / Math.max(0.1, b.rate * diurnal(sim.now)); }
+function depth(b) { return b.live ? 10 : b.vol >= 1100 ? 120 : b.vol >= 240 ? 95 : 70; }
+function distCm(b) { if (b.live && b.real) return b.real.distance; return b.live ? +(10 - b.fill * 0.08).toFixed(1) : Math.round(depth(b) * (1 - b.fill / 100) + 4); }
+
+/* ---------- events ---------- */
+var events = [], evSeq = 0;
+var EV = {
+  fire: function (b) { return { t1: "Огонь в урне " + b.id, t2: b.addr + " · крышка закрыта и заблокирована" }; },
+  fireout: function (b) { return { t1: "Огонь погас, " + b.id, t2: "Пламени нет 5 секунд, крышка снова открывается" }; },
+  full: function (b) { return { t1: b.id + " заполнена на " + Math.round(b.fill) + "%", t2: b.addr + " · добавлена в маршрут" }; },
+  done: function (b, x) { return { t1: "Вывезено: " + b.id, t2: (x || "Мусоровоз") + " · " + b.addr }; },
+  off: function (b) { return { t1: b.id + " не на связи", t2: "Последний пакет " + hm(b.seen) + " · проверить питание" }; },
+  on: function (b) { return { t1: b.id + " снова на связи", t2: b.addr }; },
+  info: function (b, x) { return { t1: x, t2: b ? b.id + " · " + b.addr : "" }; }
+};
+var SEVMAP = { fire: "fire", fireout: "done", full: "full", done: "done", off: "off", on: "info", info: "info" };
+function addEvent(type, b, extra, t, quiet) {
+  var e = EV[type](b, extra); e.type = type; e.sev = SEVMAP[type]; e.bin = b ? b.id : null; e.t = t || sim.now; e.seq = ++evSeq;
+  events.unshift(e); if (events.length > 300) events.pop();
+  if (!quiet) eventsDirty = true;
+  return e;
+}
+var eventsDirty = true;
+// seed history of events
+(function () {
+  var seeds = [];
+  for (var i = 0; i < 26; i++) {
+    var b = bins[1 + Math.floor(R() * (bins.length - 1))], t = START - (26 - i) * (25 + R() * 30) * 60e3;
+    var ty = R() < 0.45 ? "done" : R() < 0.85 ? "full" : "off";
+    if (ty === "off" && b.online) ty = "full";
+    seeds.push([ty, b, ty === "done" ? pick(TRUCKS_PLATES) : null, t]);
+  }
+  seeds.push(["fire", bins[180], null, START - 5.5 * 3600e3]); seeds.push(["fireout", bins[180], null, START - 5.4 * 3600e3]);
+  seeds.sort(function (a, b) { return a[3] - b[3]; }).forEach(function (s) { addEvent(s[0], s[1], s[2], s[3], true); });
+  bins.forEach(function (b) { if (!b.online) addEvent("off", b, null, b.seen + 90e3, true); });
+  addEvent("info", LIVE, "Стенд подключён к Telegram-боту", START - 50 * 60e3, true);
+  addEvent("info", LIVE, "Проверка датчика огня: тревога пришла в Telegram", START - 40 * 60e3, true);
+  events.sort(function (a, b) { return b.t - a.t; });
+})();
+
+/* ---------- trucks ---------- */
+var DRIVERS = ["Ерлан С.", "Айдос К.", "Мурат Б.", "Данияр Т.", "Нуржан А.", "Серик О."];
+var ZONES = [[0], [1, 2], [3], [4], [5], [6, 7]];
+var trucks = [];
+var GEN = bins.slice(), GEN_IDS = {}; GEN.forEach(function (b) { GEN_IDS[b.id] = 1; });
+var DEF_DRIVER = ["d1", "d2", "d2", "d3", "d4", "d5", "d6", "d6"];
+var CRM_COLORS = ["#63B0FF", "#7BE495", "#F2A93B", "#C792EA", "#FF8A65", "#4DD0E1", "#F06292", "#AED581"];
+var crm = { role: "guest", me: null, drivers: DRIVERS.map(function (n, i) { return { id: "d" + (i + 1), name: n, phone: "+7 701 " + (100 + i * 37) + " " + (10 + i * 7) + " " + (20 + i * 3), plate: TRUCKS_PLATES[i], code: String(1111 * (i + 1)).slice(0, 4), color: CRM_COLORS[i], active: true }; }),
+  bins: {}, seq: { driver: 6, bin: 312 }, log: [{ t: START, who: "система", text: "Создана база: 6 водителей, 312 урн по районам" }] };
+function drvById(id) { for (var i = 0; i < crm.drivers.length; i++) if (crm.drivers[i].id === id) return crm.drivers[i]; return null; }
+function randIn(di) { var d = DISTRICTS[di], xs = d.poly.map(function (p) { return p[0]; }), ys = d.poly.map(function (p) { return p[1]; }); var x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), y0 = Math.min.apply(0, ys), y1 = Math.max.apply(0, ys), p, k = 0; do { p = [x0 + 14 + Math.random() * (x1 - x0 - 28), y0 + 14 + Math.random() * (y1 - y0 - 28)]; } while (!pip(p, d.poly) && ++k < 300); return { x: Math.round(p[0]), y: Math.round(p[1]) }; }
+var madeBins = {};
+function makeBin(id, o) {
+  var pos = o.x != null ? { x: o.x, y: o.y } : randIn(o.d || 0), hist = [];
+  for (var i = 0; i <= 48; i++) hist.push({ t: sim.now - (48 - i) * 1800e3, v: 3 });
+  return { id: id, d: o.d || 0, x: pos.x, y: pos.y, addr: o.addr || "", kind: o.kind || "Двор", vol: o.vol || 240, rate: 2.2 * (0.6 + Math.random() * 0.9), fill: 3, opens: 0, rssi: -58, fw: "1.4.2", online: true, fire: 0, seen: sim.now, hist: hist, live: false, isNew: true };
+}
+function applyCrm() {
+  var list = [];
+  GEN.forEach(function (b) {
+    var o = crm.bins[b.id];
+    if (o && o.deleted && !b.live) return;
+    if (o) ["addr", "d", "kind", "vol", "note", "x", "y"].forEach(function (k) { if (o[k] !== undefined && o[k] !== null) b[k] = o[k]; });
+    b.driver = o && o.driver !== undefined ? o.driver : (b.live ? null : DEF_DRIVER[b.d]);
+    if (o && o.lastDone) { if (b.crmDone && o.lastDone > b.crmDone) b.fill = 2; b.crmDone = o.lastDone; }
+    list.push(b);
+  });
+  Object.keys(crm.bins).forEach(function (id) {
+    var o = crm.bins[id]; if (GEN_IDS[id] || o.deleted || o.d === undefined) return;
+    var b = madeBins[id] || (madeBins[id] = makeBin(id, o));
+    ["addr", "d", "kind", "vol", "note", "x", "y"].forEach(function (k) { if (o[k] !== undefined && o[k] !== null) b[k] = o[k]; });
+    b.driver = o.driver || null;
+    if (o.lastDone) { if (b.crmDone && o.lastDone > b.crmDone) b.fill = 2; b.crmDone = o.lastDone; }
+    list.push(b);
+  });
+  list.forEach(function (b) { if (b.driver && !drvById(b.driver)) b.driver = null; });
+  bins = list; byId = {}; bins.forEach(function (b) { byId[b.id] = b; });
+  if (!byId[selId]) selId = "SB-0001";
+  rebuildTrucks();
+  (maps || []).forEach(function (m) { refreshDots(m); drawMap(m); });
+}
+function rebuildTrucks() {
+  var old = {}; trucks.forEach(function (t) { old[t.driverId] = t; });
+  trucks = crm.drivers.filter(function (d) { return d.active !== false; }).map(function (d, i) {
+    var dp = DEPOTS[i % DEPOTS.length], t = old[d.id];
+    if (!t) t = { x: dp.x, y: dp.y, route: [], idx: 0, wait: 0, done: 0, km: 0, load: Math.round(Math.random() * 30) };
+    t.id = i + 1; t.plate = d.plate || "без номера"; t.driver = d.name; t.letter = (d.name || "?").trim().charAt(0).toUpperCase(); t.driverId = d.id; t.color = d.color || "#63B0FF"; t.depot = dp;
+    var keep = t.route.slice(0, t.idx), rest = t.route.slice(t.idx).filter(function (b) { return byId[b.id] === b && b.driver === d.id; });
+    t.route = keep.concat(rest);
+    return t;
+  });
+  (maps || []).forEach(rebuildTruckMarks);
+}
+function rebuildTruckMarks(m) {
+  var NS = "http://www.w3.org/2000/svg"; m.gT.innerHTML = "";
+  m.trucks = trucks.map(function (t, i) {
+    var g = document.createElementNS(NS, "g"); g.setAttribute("class", "truck"); g.dataset.i = i;
+    g.innerHTML = '<g><circle class="tb" r="12" style="fill:' + t.color + '" stroke-width="3"/><text y="0.5" style="font-size:12px">' + t.letter + '</text><g class="tlab"><rect class="tp" x="15" y="-8" rx="5" height="16" width="' + (t.driver.length * 6.4 + 10) + '"/><text class="tl" x="20" y="0.5" style="font-size:10px;text-anchor:start">' + esc(t.driver) + '</text></g></g>';
+    g.style.transform = "translate(" + t.x.toFixed(1) + "px," + t.y.toFixed(1) + "px)";
+    m.gT.appendChild(g); return g;
+  });
+}
+function refreshDots(m) {
+  var NS = "http://www.w3.org/2000/svg"; m.gB.innerHTML = ""; m.dots = {}; m.ppu = 0;
+  bins.forEach(function (b) {
+    var c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", b.x); c.setAttribute("cy", b.y); c.setAttribute("r", b.live ? 7 : 5);
+    c.setAttribute("class", "bin"); c.dataset.id = b.id; m.gB.appendChild(c); m.dots[b.id] = c;
+  });
+}
+// collected today count
+var doneToday = 0;
+events.forEach(function (e) { if (e.type === "done" && e.t >= sim.day0) doneToday++; });
+doneToday += 96; // trips earlier today before this session
+
+function planRoute(tr) {
+  var cand = bins.filter(function (b) { return !b.live && b.online && !b.fire && b.driver === tr.driverId && (b.fill >= 78 || (b.fill >= 60 && eta(b) < 1.5)) && !trucks.some(function (o) { return o !== tr && o.route.indexOf(b) >= o.idx; }); });
+  var route = [], cur = { x: tr.x, y: tr.y };
+  while (cand.length && route.length < 8) {
+    cand.sort(function (a, b) { return dist(cur, a) - dist(cur, b); });
+    var nx = cand.shift(); route.push(nx); cur = nx;
+  }
+  tr.route = route; tr.idx = 0;
+}
+applyCrm();
+trucks.forEach(planRoute);
+
+/* ---------- map ---------- */
+var maps = [];
+var ROADS = [
+  { d: "M20 150 L980 165", n: "пр. Райымбека", lx: 840, ly: 158 },
+  { d: "M20 265 L980 280", n: "ул. Толе би", lx: 840, ly: 273 },
+  { d: "M20 345 L980 360", n: "пр. Абая", lx: 840, ly: 353 },
+  { d: "M20 470 L980 470", n: "пр. Аль-Фараби", lx: 840, ly: 464 },
+  { d: "M220 20 L230 540", n: "ул. Саина", lx: 226, ly: 534, v: 1 },
+  { d: "M420 20 L425 525", n: "ул. Розыбакиева", lx: 428, ly: 120, v: 1 },
+  { d: "M560 20 L565 500", n: "пр. Сейфуллина", lx: 568, ly: 120, v: 1 },
+  { d: "M660 20 L690 500", n: "пр. Достык", lx: 690, ly: 440, v: 1 }
+];
+var PARKS = [
+  { cx: 768, cy: 322, rx: 30, ry: 19, n: "Центральный парк" },
+  { cx: 520, cy: 418, rx: 36, ry: 17, n: "Ботанический сад" },
+  { cx: 640, cy: 196, rx: 19, ry: 14, n: "Парк 28 панфиловцев" },
+  { cx: 310, cy: 498, rx: 46, ry: 13, n: "Парк Первого Президента" },
+  { cx: 880, cy: 455, rx: 26, ry: 15, n: "Кок-Тобе" }
+];
+var LAKES = [{ cx: 300, cy: 300, rx: 22, ry: 12, n: "оз. Сайран" }];
+var RIVERS = [{ d: "M600 520 C590 420 610 330 585 240 S600 90 590 20", n: "Есентай", lx: 596, ly: 300 }, { d: "M760 500 C740 400 770 300 735 210 S750 80 740 20", n: "М. Алматинка", lx: 748, ly: 260 }];
+var WORLD = { w: 1000, h: 620 };
+function buildMap(svg, opts) {
+  var h = [];
+  h.push('<defs><pattern id="mt' + svg.id + '" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="14" stroke="#16291f" stroke-width="5"/></pattern>' +
+    '<radialGradient id="vg' + svg.id + '" cx="50%" cy="45%" r="70%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".35"/></radialGradient></defs>');
+  h.push('<g class="world">');
+  h.push('<rect x="-2000" y="-2000" width="5000" height="5000" fill="var(--map-land)"/>');
+  h.push('<path class="mount" d="M0 540 L60 515 L120 530 L190 500 L260 525 L340 505 L420 530 L500 500 L580 520 L660 498 L740 515 L820 495 L900 512 L1000 500 L1000 620 L0 620 Z"/>');
+  h.push('<path d="M0 540 L60 515 L120 530 L190 500 L260 525 L340 505 L420 530 L500 500 L580 520 L660 498 L740 515 L820 495 L900 512 L1000 500 L1000 620 L0 620 Z" fill="url(#mt' + svg.id + ')"/>');
+  h.push('<text x="500" y="590" text-anchor="middle" class="dname lbl" data-fs="11">Заилийский Алатау</text>');
+  DISTRICTS.forEach(function (d, i) { h.push('<polygon class="district" data-d="' + i + '" points="' + d.poly.map(function (p) { return p.join(","); }).join(" ") + '"/>'); });
+  for (var gx = 60; gx < 980; gx += 46) h.push('<path class="road minor" d="M' + gx + ' 20 L' + (gx + 8) + ' 520"/>');
+  for (var gy = 60; gy < 520; gy += 44) h.push('<path class="road minor" d="M20 ' + gy + ' L980 ' + (gy + 10) + '"/>');
+  PARKS.forEach(function (p) { h.push('<ellipse class="park" cx="' + p.cx + '" cy="' + p.cy + '" rx="' + p.rx + '" ry="' + p.ry + '"/>'); });
+  LAKES.forEach(function (p) { h.push('<ellipse class="lake" cx="' + p.cx + '" cy="' + p.cy + '" rx="' + p.rx + '" ry="' + p.ry + '"/>'); });
+  RIVERS.forEach(function (r) { h.push('<path class="river" d="' + r.d + '"/>'); });
+  ROADS.forEach(function (r) { h.push('<path class="road-case" stroke-width="6" d="' + r.d + '"/>'); });
+  ROADS.forEach(function (r) { h.push('<path class="road" d="' + r.d + '"/>'); });
+  h.push('<g class="zlabels" data-min="1.5">');
+  PARKS.forEach(function (p) { h.push('<text class="pname lbl" data-fs="10" x="' + p.cx + '" y="' + (p.cy + p.ry + 9) + '" text-anchor="middle">' + p.n + '</text>'); });
+  LAKES.forEach(function (p) { h.push('<text class="wname lbl" data-fs="10" x="' + p.cx + '" y="' + (p.cy + p.ry + 9) + '" text-anchor="middle">' + p.n + '</text>'); });
+  RIVERS.forEach(function (r) { h.push('<text class="wname lbl" data-fs="10" x="' + r.lx + '" y="' + r.ly + '" transform="rotate(84 ' + r.lx + ' ' + r.ly + ')">р. ' + r.n + '</text>'); });
+  h.push('</g>');
+  ROADS.forEach(function (r) { h.push('<text class="rname lbl" data-fs="10" x="' + r.lx + '" y="' + r.ly + '"' + (r.v ? ' transform="rotate(90 ' + r.lx + ' ' + r.ly + ')"' : '') + '>' + r.n + '</text>'); });
+  DISTRICTS.forEach(function (d) { h.push('<text class="dname lbl" data-fs="11" x="' + d.lx + '" y="' + d.ly + '">' + d.name + '</text>'); });
+  DEPOTS.forEach(function (dp) { h.push('<rect class="depot" x="' + (dp.x - 7) + '" y="' + (dp.y - 7) + '" width="14" height="14" rx="3"/>'); });
+  h.push('<g class="routes"></g><g class="rings"></g><g class="bins"></g><g class="clusters"></g><g class="trucks"></g></g>');
+  svg.innerHTML = h.join("");
+  var m = { svg: svg, opts: opts, dots: {}, gR: svg.querySelector(".routes"), gRing: svg.querySelector(".rings"), gB: svg.querySelector(".bins"), gC: svg.querySelector(".clusters"), gT: svg.querySelector(".trucks"), filter: "all", lbls: svg.querySelectorAll(".lbl"), zl: svg.querySelector(".zlabels"), vb: null, ppu: 0 };
+  var NS = "http://www.w3.org/2000/svg";
+  refreshDots(m);
+  var lr = document.createElementNS(NS, "circle"); lr.setAttribute("cx", LIVE.x); lr.setAttribute("cy", LIVE.y); lr.setAttribute("r", 13); lr.setAttribute("class", "livering"); m.gRing.appendChild(lr); m.liveRing = lr;
+  var lt = document.createElementNS(NS, "text"); lt.setAttribute("x", LIVE.x + 17); lt.setAttribute("y", LIVE.y + 4); lt.setAttribute("class", "dname"); lt.setAttribute("style", "fill:var(--lime)"); lt.textContent = "SB-0001 · стенд"; m.gRing.appendChild(lt); m.liveTxt = lt;
+  rebuildTruckMarks(m);
+  mapZoomInit(m);
+  svg.addEventListener("click", function (e) {
+    if (m.dragged) return;
+    var cl = e.target.closest(".cl"); if (cl) { var c = cl.dataset.c.split(","); zoomAnim(m, +c[0], +c[1], m.vb.w / 2.6); return; }
+    var id = e.target.dataset && e.target.dataset.id; if (id) openBin(id);
+  });
+  if (opts.tip) {
+    var tip = $(opts.tip), wrap = svg.parentNode;
+    svg.addEventListener("mousemove", function (e) {
+      if (m.drag) { tip.hidden = true; return; }
+      var id = e.target.dataset && e.target.dataset.id, tg = e.target.closest(".truck"), cl = e.target.closest(".cl"), html = "";
+      if (id && byId[id]) { var b = byId[id], st = status(b), d = drvById(b.driver); html = '<b>' + b.id + '</b> · ' + Math.round(b.fill) + '% · <span style="color:' + ST_COLOR[st] + '">' + ST_LABEL[st] + '</span><br><span class="muted">' + esc(b.addr) + ', ' + DISTRICTS[b.d].name + (d ? '<br>Водитель: ' + esc(d.name) : '') + '</span>'; }
+      else if (tg) { var t = trucks[+tg.dataset.i]; if (t) html = '<b style="color:' + t.color + '">' + esc(t.driver) + '</b> · ' + esc(t.plate) + '<br><span class="muted">' + (t.route.length - t.idx > 0 ? "впереди остановок: " + (t.route.length - t.idx) : "ждёт заявок") + '</span>'; }
+      else if (cl) html = '<b>' + cl.dataset.n + ' урн</b> рядом<br><span class="muted">нажмите, чтобы приблизить</span>';
+      if (!html) { tip.hidden = true; return; }
+      tip.innerHTML = html; tip.hidden = false;
+      var r = wrap.getBoundingClientRect(), x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
+      if (x + tip.offsetWidth > r.width) x = e.clientX - r.left - tip.offsetWidth - 10;
+      if (y + tip.offsetHeight > r.height) y = e.clientY - r.top - tip.offsetHeight - 10;
+      tip.style.left = x + "px"; tip.style.top = y + "px";
+    });
+    svg.addEventListener("mouseleave", function () { tip.hidden = true; });
+  }
+  maps.push(m);
+  return m;
+}
+/* ----- zoom & pan ----- */
+var MIN_W = 110;
+function mapSize(m) { return { W: m.svg.clientWidth || 1000, H: m.svg.clientHeight || 620 }; }
+function setVB(m, cx, cy, w) {
+  var sz = mapSize(m), asp = sz.H / sz.W, maxW = Math.max(WORLD.w, WORLD.h / asp) * 1.05;
+  w = clamp(w, MIN_W, maxW); var hh = w * asp;
+  cx = clamp(cx, Math.min(w / 2, WORLD.w / 2), Math.max(WORLD.w - w / 2, WORLD.w / 2));
+  cy = clamp(cy, Math.min(hh / 2, WORLD.h / 2), Math.max(WORLD.h - hh / 2, WORLD.h / 2));
+  m.vb = { x: cx - w / 2, y: cy - hh / 2, w: w, h: hh, cx: cx, cy: cy };
+  m.svg.setAttribute("viewBox", m.vb.x.toFixed(1) + " " + m.vb.y.toFixed(1) + " " + w.toFixed(1) + " " + hh.toFixed(1));
+  if (!m.raf) m.raf = requestAnimationFrame(function () { m.raf = 0; drawMap(m); });
+}
+function fitVB(m) { var sz = mapSize(m), asp = sz.H / sz.W; if (asp > 0.85) setVB(m, 480, 300, Math.max(560, 600 / asp)); else setVB(m, 500, 300, Math.max(1000, 620 / asp)); }
+function zoomAt(m, f, sx, sy) {
+  var sz = mapSize(m), wx = m.vb.x + sx / sz.W * m.vb.w, wy = m.vb.y + sy / sz.H * m.vb.h;
+  var nw = clamp(m.vb.w * f, MIN_W, 5000), nh = nw * sz.H / sz.W;
+  setVB(m, wx - sx / sz.W * nw + nw / 2, wy - sy / sz.H * nh + nh / 2, nw);
+}
+function zoomAnim(m, cx, cy, w) {
+  var a = { cx: m.vb.cx, cy: m.vb.cy, w: m.vb.w }, t0 = performance.now();
+  (function step(t) { var k = Math.min(1, (t - t0) / 320), e = 1 - Math.pow(1 - k, 3); setVB(m, a.cx + (cx - a.cx) * e, a.cy + (cy - a.cy) * e, a.w * Math.pow(w / a.w, e)); if (k < 1) requestAnimationFrame(step); })(t0);
+}
+function mapZoomInit(m) {
+  var svg = m.svg, pts = {}, last = null;
+  function pos(e) { var r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function gest() { var k = Object.keys(pts), a = pts[k[0]], b = pts[k[1]] || a; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), n: k.length }; }
+  svg.addEventListener("pointerdown", function (e) { if (e.button > 0) return; pts[e.pointerId] = pos(e); last = gest(); m.drag = true; m.dragged = false; m.moved = 0; });
+  window.addEventListener("pointermove", function (e) {
+    if (!pts[e.pointerId]) return;
+    pts[e.pointerId] = pos(e); var g = gest(), sz = mapSize(m);
+    if (last && g.n === last.n) {
+      var dx = g.x - last.x, dy = g.y - last.y; m.moved += Math.abs(dx) + Math.abs(dy);
+      if (m.moved > 6) { m.dragged = true; svg.classList.add("drag"); }
+      var f = g.n > 1 && g.d > 0 && last.d > 0 ? last.d / g.d : 1;
+      if (m.dragged || f !== 1) {
+        var wx = m.vb.x + last.x / sz.W * m.vb.w, wy = m.vb.y + last.y / sz.H * m.vb.h;
+        var nw = clamp(m.vb.w * f, MIN_W, 5000), nh = nw * sz.H / sz.W;
+        setVB(m, wx - g.x / sz.W * nw + nw / 2, wy - g.y / sz.H * nh + nh / 2, nw);
+      }
+    }
+    last = g;
+  });
+  function up(e) { if (!pts[e.pointerId]) return; delete pts[e.pointerId]; last = Object.keys(pts).length ? gest() : null; if (!last) { m.drag = false; svg.classList.remove("drag"); setTimeout(function () { m.dragged = false; }, 0); } }
+  window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  svg.addEventListener("wheel", function (e) { e.preventDefault(); var p = pos(e); zoomAt(m, Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), p.x, p.y); }, { passive: false });
+  svg.addEventListener("dblclick", function (e) { var p = pos(e); var sz = mapSize(m); zoomAnim(m, m.vb.x + p.x / sz.W * m.vb.w, m.vb.y + p.y / sz.H * m.vb.h, m.vb.w / 2); });
+  svg.parentNode.querySelector(".mapctl").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-z]"); if (!b) return; var z = b.dataset.z;
+    if (z === "fit") { var o = m.vb; fitVB(m); var t = m.vb; m.vb = o; zoomAnim(m, t.cx, t.cy, t.w); }
+    else zoomAnim(m, m.vb.cx, m.vb.cy, m.vb.w * (z === "in" ? 0.55 : 1.8));
+  });
+  fitVB(m);
+}
+window.addEventListener("resize", function () { maps.forEach(function (m) { if (m.vb) setVB(m, m.vb.cx, m.vb.cy, m.vb.w); }); });
+function drawMap(m) {
+  var sz = mapSize(m), vis = !!m.svg.clientWidth;
+  if (!m.vb) fitVB(m);
+  var ppu = sz.W / m.vb.w, NS = "http://www.w3.org/2000/svg";
+  // sizes that stay readable at any zoom
+  if (m.ppu !== ppu && vis) {
+    m.ppu = ppu;
+    var rr = clamp(5.5 * Math.pow(ppu / 1.1, 0.3) / ppu, 2.2, 9);
+    bins.forEach(function (b) { var c = m.dots[b.id]; if (c) c.setAttribute("r", (b.live ? rr * 1.35 : rr).toFixed(2)); });
+    m.lbls.forEach(function (t) { t.style.fontSize = Math.min(+t.dataset.fs * 2.2, (+t.dataset.fs + 1) / ppu).toFixed(1) + "px"; });
+    m.zl.style.display = ppu >= 1.5 ? "" : "none";
+    m.liveRing.setAttribute("r", (rr * 2.4).toFixed(1)); m.liveRing.style.strokeWidth = (2 / ppu).toFixed(2);
+    m.liveTxt.setAttribute("x", LIVE.x + rr * 3); m.liveTxt.style.fontSize = (11 / ppu).toFixed(1) + "px"; m.liveTxt.style.display = ppu < 0.7 ? "none" : "";
+    m.svg.querySelectorAll(".depot").forEach(function (d) { d.style.strokeWidth = (1.5 / ppu).toFixed(2); });
+    m.gT.dataset.s = clamp(1 / ppu, 0.35, 2.2).toFixed(3);
+    var mz = m.svg.parentNode.querySelector(".mapzoom"); if (mz) mz.textContent = "×" + (WORLD.w / m.vb.w).toFixed(1).replace(".0", "");
+    m.rr = rr;
+  }
+  // clustering when zoomed out
+  var cell = 58 / ppu, useCl = ppu < 1.05 && vis, grid = {}, rings = [], inRoute = {};
+  if (m.opts.routes) trucks.forEach(function (t) { t.route.slice(t.idx).forEach(function (b) { inRoute[b.id] = 1; }); });
+  bins.forEach(function (b) {
+    var st = status(b), c = m.dots[b.id]; if (!c) return;
+    var show = m.filter === "all" || m.filter === st || (m.filter === "full" && st === "fire");
+    c.setAttribute("class", "bin " + st + (b.id === selId && m.opts.sel ? " sel" : ""));
+    c.style.opacity = show ? 1 : 0.1;
+    c.style.display = "";
+    if (b.fire) rings.push(b);
+    if (useCl && show && !b.live && !b.fire && !inRoute[b.id]) { var k = Math.floor(b.x / cell) + ":" + Math.floor(b.y / cell); (grid[k] = grid[k] || []).push(b); }
+  });
+  var ch = [];
+  Object.keys(grid).forEach(function (k) {
+    var g = grid[k]; if (g.length < 6) return;
+    var cx = 0, cy = 0, cnt = { ok: 0, soon: 0, full: 0, off: 0 };
+    g.forEach(function (b) { cx += b.x; cy += b.y; cnt[status(b)] = (cnt[status(b)] || 0) + 1; m.dots[b.id].style.display = "none"; });
+    cx /= g.length; cy /= g.length;
+    var r = (11 + Math.min(7, g.length / 3)) / ppu, sw = 3.5 / ppu, C = 2 * Math.PI * r, acc = 0;
+    var segs = [["full", "var(--red)"], ["soon", "var(--amber)"], ["ok", "var(--green)"], ["off", "var(--grey)"]].map(function (s) {
+      var n = cnt[s[0]]; if (!n) return ""; var len = n / g.length * C, o = '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r.toFixed(2) + '" fill="none" stroke="' + s[1] + '" stroke-width="' + sw.toFixed(2) + '" stroke-dasharray="' + len.toFixed(2) + ' ' + C.toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '" transform="rotate(-90 ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ')"/>'; acc += len; return o;
+    }).join("");
+    ch.push('<g class="cl" data-c="' + cx.toFixed(0) + ',' + cy.toFixed(0) + '" data-n="' + g.length + '"><circle class="bg" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (r + sw / 2).toFixed(2) + '"/>' + segs + '<text x="' + cx.toFixed(1) + '" y="' + cy.toFixed(1) + '" style="font-size:' + (12 / ppu).toFixed(1) + 'px">' + g.length + '</text></g>');
+  });
+  m.gC.innerHTML = ch.join("");
+  var old = m.gRing.querySelectorAll(".ring"); old.forEach(function (o) { o.remove(); });
+  rings.forEach(function (b) { var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", b.x); c.setAttribute("cy", b.y); c.setAttribute("r", (m.rr || 5) * 1.6); c.setAttribute("class", "ring"); c.style.strokeWidth = (2 / ppu).toFixed(2); m.gRing.appendChild(c); });
+  var ts = m.gT.dataset.s || 1;
+  trucks.forEach(function (t, i) { var g = m.trucks[i]; if (!g) return; g.style.transform = "translate(" + t.x.toFixed(1) + "px," + t.y.toFixed(1) + "px)"; g.firstChild.setAttribute("transform", "scale(" + ts + ")"); g.querySelector(".tlab").style.display = ppu >= 1.6 ? "" : "none"; });
+  if (m.opts.routes) {
+    m.gR.innerHTML = trucks.map(function (t) {
+      var pts = [[t.x, t.y]].concat(t.route.slice(t.idx).map(function (b) { return [b.x, b.y]; }));
+      if (pts.length < 2) return "";
+      return '<polyline class="route" style="stroke:' + t.color + ';stroke-width:' + (2.5 / ppu).toFixed(2) + ';stroke-dasharray:' + (6 / ppu).toFixed(1) + ' ' + (5 / ppu).toFixed(1) + '" points="' + pts.map(function (p) { return p[0].toFixed(0) + "," + p[1].toFixed(0); }).join(" ") + '"/>';
+    }).join("");
+  }
+}
+
+/* ---------- charts ---------- */
+function cw(svg) { return svg.clientWidth && svg.clientWidth < 480 ? 360 : 560; }
+function lineChart(svg, series, o) {
+  var W = cw(svg), H = o.h || 280, L = 40, Rr = 14, T = 14, B = 28;
+  var xs = series[0].pts.map(function (p) { return p[0]; });
+  var x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), ymax = o.ymax || 100;
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  function X(v) { return L + (v - x0) / (x1 - x0 || 1) * (W - L - Rr); }
+  function Y(v) { return T + (1 - v / ymax) * (H - T - B); }
+  var h = [];
+  (o.yticks || [0, 25, 50, 75, 100]).forEach(function (v) { h.push('<line class="gridl" x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text class="axis" x="' + (L - 8) + '" y="' + (Y(v) + 3) + '" text-anchor="end">' + v + (o.unit || "") + '</text>'); });
+  (o.xticks || []).filter(function (tk, i, a) { return W > 400 || i % 2 === 0; }).forEach(function (tk) { h.push('<text class="axis" x="' + X(tk[0]) + '" y="' + (H - 8) + '" text-anchor="middle">' + tk[1] + '</text>'); });
+  if (o.threshold != null) h.push('<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(o.threshold) + '" y2="' + Y(o.threshold) + '" stroke="var(--red)" stroke-dasharray="4 4" opacity=".6"/><text class="axis" x="' + (W - Rr) + '" y="' + (Y(o.threshold) - 5) + '" text-anchor="end" style="fill:var(--red)">' + o.thresholdLabel + '</text>');
+  series.forEach(function (s, si) {
+    var d = s.pts.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); }).join(" ");
+    if (s.area) h.push('<path d="' + d + ' L' + X(x1) + ' ' + Y(0) + ' L' + X(x0) + ' ' + Y(0) + ' Z" fill="' + s.color + '" opacity=".14"/>');
+    h.push('<path d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.w || 2) + '"' + (s.dash ? ' stroke-dasharray="' + s.dash + '"' : '') + ' stroke-linejoin="round"/>');
+    var lp = s.pts[s.pts.length - 1];
+    if (s.end) h.push('<circle cx="' + X(lp[0]) + '" cy="' + Y(lp[1]) + '" r="4" fill="' + s.color + '" stroke="var(--panel)" stroke-width="2"/><text class="val" x="' + (X(lp[0]) - 8) + '" y="' + (Y(lp[1]) - 9) + '" text-anchor="end">' + Math.round(lp[1]) + (o.unit || "") + '</text>');
+  });
+  svg.innerHTML = h.join("");
+}
+function hbars(svg, rows, o) {
+  var W = cw(svg), rowH = 31, L = 120, Rr = 46, T = 6; var H = T + rows.length * rowH + 4;
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  var h = [];
+  [0, 50, 80, 100].forEach(function (v) { var x = L + v / 100 * (W - L - Rr); h.push('<line class="gridl" x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - 4) + '"' + (v === 80 ? ' stroke-dasharray="3 3" style="stroke:var(--red);opacity:.5"' : '') + '/>'); });
+  rows.forEach(function (r, i) {
+    var y = T + i * rowH, w = r.v / 100 * (W - L - Rr);
+    h.push('<text class="lbl" x="' + (L - 10) + '" y="' + (y + 18) + '" text-anchor="end">' + r.l + '</text>');
+    h.push('<rect x="' + L + '" y="' + (y + 7) + '" width="' + Math.max(2, w) + '" height="16" rx="4" fill="' + r.c + '"/>');
+    h.push('<text class="val" x="' + (L + w + 8) + '" y="' + (y + 19) + '">' + Math.round(r.v) + '%</text>');
+  });
+  svg.innerHTML = h.join("");
+}
+function vbars(svg, data, o) {
+  var W = cw(svg), H = 280, L = 40, Rr = 10, T = 14, B = 28, n = data.length, ymax = o.ymax;
+  var bw = (W - L - Rr) / n; svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  function Y(v) { return T + (1 - v / ymax) * (H - T - B); }
+  var h = [];
+  o.yticks.forEach(function (v) { h.push('<line class="gridl" x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text class="axis" x="' + (L - 8) + '" y="' + (Y(v) + 3) + '" text-anchor="end">' + v + '</text>'); });
+  if (o.ref != null) h.push('<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(o.ref) + '" y2="' + Y(o.ref) + '" stroke="var(--muted)" stroke-dasharray="5 4"/><text class="axis" x="' + (W - Rr) + '" y="' + (Y(o.ref) - 6) + '" text-anchor="end" style="fill:var(--muted)">' + o.refLabel + '</text>');
+  data.forEach(function (d, i) {
+    var x = L + i * bw + bw * 0.18, w = bw * 0.64;
+    h.push('<rect x="' + x.toFixed(1) + '" y="' + Y(d.v).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (Y(0) - Y(d.v)).toFixed(1) + '" rx="2" fill="' + (d.c || "var(--green)") + '"/>');
+    if (d.l) h.push('<text class="axis" x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + d.l + '</text>');
+  });
+  svg.innerHTML = h.join("");
+}
+
+/* ---------- bin visual ---------- */
+function binSvg(b) {
+  var st = status(b), f = clamp(b.fill, 0, 100), top = 38, bot = 176, hgt = bot - top, fy = bot - hgt * f / 100;
+  var col = ST_COLOR[st] === "var(--grey)" ? "var(--grey)" : ST_COLOR[st];
+  var lid = (b.door || (b.live && b.real && b.real.door)) ? 'transform="rotate(-28 22 30)"' : '';
+  return '<defs><clipPath id="bc"><path d="M22 ' + top + ' L128 ' + top + ' L120 ' + bot + ' L30 ' + bot + ' Z"/></clipPath></defs>' +
+    '<path d="M22 ' + top + ' L128 ' + top + ' L120 ' + bot + ' L30 ' + bot + ' Z" fill="var(--panel-2)" stroke="var(--line)" stroke-width="2"/>' +
+    '<rect clip-path="url(#bc)" x="0" y="' + fy.toFixed(1) + '" width="150" height="' + (bot - fy + 2).toFixed(1) + '" fill="' + col + '" opacity=".85"/>' +
+    '<line x1="22" x2="128" y1="' + (bot - hgt * 0.8) + '" y2="' + (bot - hgt * 0.8) + '" stroke="var(--red)" stroke-dasharray="4 3" opacity=".7"/>' +
+    '<text x="132" y="' + (bot - hgt * 0.8 + 4) + '" font-size="10" fill="var(--red)" font-family="JetBrains Mono, monospace">80</text>' +
+    '<g ' + lid + '><rect x="14" y="26" width="122" height="10" rx="4" fill="var(--fg)" opacity=".9"/><rect x="62" y="19" width="26" height="8" rx="3" fill="var(--fg)" opacity=".9"/></g>' +
+    '<rect x="66" y="40" width="18" height="7" rx="2" fill="var(--blue)" opacity=".9"/>' +
+    '<path d="M70 47 L66 ' + (fy - 2).toFixed(0) + ' M80 47 L84 ' + (fy - 2).toFixed(0) + '" stroke="var(--blue)" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/>' +
+    (b.fire ? '<path d="M75 ' + (fy - 30) + ' c10 12 14 18 6 28 c6 -10 -2 -14 -6 -18 c-2 8 -8 10 -6 18 c-8 -8 -4 -20 6 -28z" fill="var(--red)"/>' : '');
+}
+
+/* ---------- views ---------- */
+var VIEWS = { team: "Команда", overview: "Карта города", bins: "Урны", bin: "Карточка урны", routes: "Маршруты", alerts: "Тревоги", analytics: "Аналитика", ecosystem: "Экосистема" };
+var CRUMBS = { team: "Руководитель и водители", overview: "Диспетчерская · Алматы", bins: "Реестр устройств", bin: "Устройство", routes: "Вывоз", alerts: "Журнал событий", analytics: "Отчёты для акимата", ecosystem: "Как устроен SmartBin" };
+var view = "overview", selId = "SB-0001";
+function route() {
+  var h = location.hash.replace("#", "");
+  view = VIEWS[h] ? h : "overview";
+  document.querySelectorAll(".view").forEach(function (s) { s.hidden = s.dataset.view !== view; });
+  document.querySelectorAll("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.v === view); });
+  $("vtitle").textContent = view === "bin" ? "Урна " + selId : VIEWS[view];
+  $("crumbs").textContent = CRUMBS[view];
+  syncTabbar(); sheet(false);
+  renderAll(true);
+  window.scrollTo(0, 0);
+}
+var MORE = { routes: 1, analytics: 1, ecosystem: 1, alerts: 1 };
+function moveBlob() {
+  var tb = $("tabbar"), blob = $("tbBlob"); if (!tb || !tb.offsetWidth) return;
+  var on = tb.querySelector(".on:not(.tb-main)");
+  if (!on) { blob.classList.remove("show"); return; }
+  var r = on.getBoundingClientRect(), rr = tb.getBoundingClientRect();
+  blob.style.transform = "translateX(" + (r.left - rr.left + r.width / 2 - 28) + "px)"; blob.classList.add("show");
+}
+function syncTabbar() {
+  document.querySelectorAll("#tabbar [data-t]").forEach(function (a) { var t = a.dataset.t; a.classList.toggle("on", t === view || (t === "more" && MORE[view])); });
+  document.querySelectorAll("#sheet .sh-item").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + view); });
+  moveBlob();
+}
+function sheet(open) { $("sheet").hidden = !open; $("sheetBg").hidden = !open; $("tbMore").setAttribute("aria-expanded", open ? "true" : "false"); }
+$("tbMore").addEventListener("click", function () { sheet($("sheet").hidden); });
+$("sheetBg").addEventListener("click", function () { sheet(false); });
+$("sheet").addEventListener("click", function (e) { if (e.target.closest(".sh-item")) sheet(false); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") sheet(false); });
+window.addEventListener("resize", moveBlob);
+document.querySelector('#tabbar [data-t="bin"]').addEventListener("click", function (e) { selId = "SB-0001"; if (location.hash === "#bin") { e.preventDefault(); route(); } });
+function openBin(id) { selId = id; if (location.hash === "#bin") route(); else location.hash = "bin"; }
+window.addEventListener("hashchange", route);
+
+/* ---------- render ---------- */
+function feedHTML(list, limit) {
+  return list.slice(0, limit).map(function (e) {
+    return '<li data-id="' + (e.bin || "") + '"' + (e.seq > lastSeenSeq ? ' class="new"' : '') + '><span class="sev ' + e.sev + '"></span><div><div class="t1">' + esc(e.t1) + '</div><div class="t2">' + esc(e.t2) + '</div></div><time>' + hm(e.t) + '</time></li>';
+  }).join("") || '<li style="cursor:default"><span></span><div class="t2">Событий нет</div><span></span></li>';
+}
+var lastSeenSeq = 0, alertF = "all";
+function renderOverview() {
+  var online = bins.filter(function (b) { return b.online; });
+  var full = online.filter(function (b) { return b.fill >= 80 && !b.fire; }).length;
+  var fires = bins.filter(function (b) { return b.fire; });
+  var avg = online.reduce(function (s, b) { return s + b.fill; }, 0) / online.length;
+  $("kOnline").innerHTML = online.length + '<small> / ' + bins.length + '</small>';
+  $("kOnlineS").textContent = (bins.length - online.length) + " без связи";
+  $("kFull").textContent = full;
+  $("kFire").textContent = fires.length;
+  $("kAvg").innerHTML = Math.round(avg) + '<small>%</small>';
+  var active = trucks.filter(function (t) { return t.idx < t.route.length; }).length;
+  $("kTrucks").innerHTML = active + '<small> / ' + trucks.length + '</small>';
+  $("kTrucksS").textContent = trucks.reduce(function (s, t) { return s + Math.max(0, t.route.length - t.idx); }, 0) + " урн в очереди";
+  $("kDone").textContent = doneToday;
+  drawMap(maps[0]);
+  hbars($("chDistricts"), DISTRICTS.map(function (d, i) {
+    var bs = online.filter(function (b) { return b.d === i; }); var v = bs.reduce(function (s, b) { return s + b.fill; }, 0) / bs.length;
+    return { l: d.name, v: v, c: v >= 65 ? "var(--amber)" : "var(--green)" };
+  }).sort(function (a, b) { return b.v - a.v; }));
+  var pts = [];
+  for (var i = 0; i <= 48; i++) { var s = 0, c = 0; online.forEach(function (b) { s += b.hist[i] ? b.hist[i].v : b.fill; c++; }); pts.push([i, s / c]); }
+  pts[48][1] = avg;
+  var t0 = bins[0].hist[0].t;
+  lineChart($("chCity"), [{ pts: pts, color: "var(--lime)", area: true, end: true }], { unit: "%", ymax: 100, yticks: [0, 25, 50, 75, 100], xticks: [0, 12, 24, 36, 48].map(function (k) { return [k, hm(t0 + k * 1800e3)]; }) });
+  $("feedShort").innerHTML = feedHTML(events, 14);
+}
+function renderFire() {
+  var fires = bins.filter(function (b) { return b.fire; }).sort(function (a, b) { return (b.live ? 1 : 0) - (a.live ? 1 : 0); });
+  $("pillFire").classList.toggle("realfire", !!(fires[0] && fires[0].live && LIVE.real));
+  $("pillFire").hidden = !fires.length;
+  $("pillFire").querySelector("span").textContent = fires[0] && fires[0].live && LIVE.real ? "ОГОНЬ на стенде SB-0001" + (fires.length > 1 ? " +" + (fires.length - 1) : "") : fires.length === 1 ? "Пожар: " + fires[0].id : "Пожаров: " + fires.length;
+  $("navFire").hidden = !fires.length; $("navFire").textContent = fires.length;
+  $("tbFire").hidden = !fires.length; $("tbFire").textContent = fires.length;
+  $("shFire").textContent = fires.length ? "огонь сейчас: " + fires.map(function (f) { return f.id; }).join(", ") : "огонь, полные урны, связь";
+  var bar = $("fireBar");
+  if (fires.length) {
+    var f = fires[0];
+    bar.hidden = false;
+    bar.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="var(--red)"><path d="M12 2c3 4 7 7 7 12a7 7 0 0 1-14 0c0-3 2-5 3-7 0 2 1 3 2 3 0-3 0-5 2-8z"/></svg><div><b>Огонь в урне ' + f.id + (f.live && LIVE.real ? ' (настоящий датчик)' : '') + '</b> · ' + esc(f.addr) + ', ' + DISTRICTS[f.d].name + ' район. Крышка закрыта и заблокирована, тревога ушла дворнику и в Telegram.</div><button class="btn danger" style="margin-left:auto" data-open="' + f.id + '">Открыть урну</button>';
+  } else bar.hidden = true;
+}
+function renderBins() {
+  var q = $("q").value.trim().toLowerCase(), fd = $("fDistrict").value, fs = $("fStatus").value, so = $("fSort").value;
+  var list = bins.filter(function (b) {
+    if (q && (b.id + " " + b.addr).toLowerCase().indexOf(q) < 0) return false;
+    if (fd !== "all" && b.d !== +fd) return false;
+    if (fs !== "all" && status(b) !== fs) return false;
+    return true;
+  });
+  list.sort(so === "id" ? function (a, b) { return a.id < b.id ? -1 : 1; } : so === "eta" ? function (a, b) { return eta(a) - eta(b); } : function (a, b) { return (b.fire ? 999 : b.online ? b.fill : -1) - (a.fire ? 999 : a.online ? a.fill : -1); });
+  var shown = list.slice(0, 80);
+  $("rows").innerHTML = shown.map(function (b) {
+    var st = status(b);
+    return '<tr data-id="' + b.id + '"><td class="mono c-id">' + b.id + (b.live ? ' <span class="tag live">стенд</span>' : '') + '</td><td class="c-addr">' + esc(b.addr) + ' <span class="faint">· ' + b.kind + '</span></td><td class="c-d">' + DISTRICTS[b.d].name + '</td><td class="c-drv">' + drvTag(b.driver) + '</td>' +
+      '<td class="num c-fill"><span class="bar"><i style="width:' + b.fill.toFixed(0) + '%;background:' + ST_COLOR[st] + '"></i></span>' + Math.round(b.fill) + '%</td>' +
+      '<td class="c-st"><span class="tag ' + st + '">' + ST_LABEL[st] + '</span></td><td class="num c-eta">' + (b.online ? durH(eta(b)) : "–") + '</td><td class="num c-op">' + b.opens + '</td>' +
+      '<td class="num faint c-rs">' + (b.online ? b.rssi + " dBm" : "с " + hm(b.seen)) + '</td></tr>';
+  }).join("");
+  $("rowsNote").textContent = "Показано " + shown.length + " из " + list.length + (list.length > shown.length ? ". Уточните поиск, чтобы увидеть остальные." : ".");
+}
+function jsonHTML(o) {
+  return JSON.stringify(o, null, 2).replace(/("[^"]+")(:)/g, '<span class="k">$1</span>$2').replace(/: (-?\d+(\.\d+)?)/g, ': <span class="n">$1</span>').replace(/: (true|false)/g, ': <span class="b">$1</span>');
+}
+function packet(b) {
+  return { device: b.id, fw: b.fw, ts: new Date(b.live && b.real ? b.real.at : b.online ? sim.now : b.seen).toISOString().slice(0, 19) + "Z",
+    fill_pct: Math.round(b.fill), distance_cm: distCm(b), full: b.fill >= (b.live ? LIVE.cfg.full_pct : 80), fire: !!b.fire,
+    flame_ao: b.live ? Math.round(b.real ? b.real.flame : b.flameA) : (b.fire ? 3100 : 150 + (b.fill * 3 | 0)),
+    lid_open: !!(b.live && b.real ? b.real.door : b.door), opens_24h: b.opens, rssi_dbm: b.rssi };
+}
+function renderBin() {
+  var b = byId[selId] || LIVE, st = status(b);
+  $("vtitle").textContent = "Урна " + b.id;
+  $("binTitle").textContent = b.id + " · " + b.addr;
+  $("binSub").textContent = DISTRICTS[b.d].name + " район · " + b.kind + " · бак " + b.vol + " л" + (b.live ? " (учебная модель)" : "");
+  var tags = '<span class="tag ' + st + '">' + ST_LABEL[st] + '</span>';
+  if (b.live) tags += ' <span class="tag live">' + (LIVE.real ? "живые данные с ESP32" : "настоящий стенд, сейчас симуляция") + '</span>';
+  $("binTags").innerHTML = tags;
+  $("binSvg").innerHTML = binSvg(b);
+  $("binPct").textContent = Math.round(b.fill) + "%"; $("binPct").style.color = ST_COLOR[st];
+  $("binPctS").textContent = b.live ? "полная при " + LIVE.cfg.full_pct + "%, скоро при " + LIVE.cfg.warn_pct + "%" : "к вывозу от 80%";
+  var ago = Math.max(0, Math.round(((b.live && b.real ? Date.now() : sim.now) - (b.live && b.real ? b.real.at : b.seen)) / 1000));
+  $("binSeen").textContent = b.online ? "пакет " + ago + " с назад" : "нет связи с " + hm(b.seen);
+  var pk = packet(b);
+  var S = [
+    ["Заполнение", pk.fill_pct + "%", "ультразвук HC-SR04", pk.fill_pct >= 80 ? "crit" : ""],
+    ["До мусора", pk.distance_cm + " см", "пустой бак: " + (b.live ? "10" : depth(b) + 4) + " см", ""],
+    ["Датчик огня", b.fire ? "ОГОНЬ" : "Норма", "аналог " + pk.flame_ao + " · KY-026", b.fire ? "crit" : "good"],
+    ["Крышка", b.fire ? "Заблокирована" : pk.lid_open ? "Открыта" : "Закрыта", "серво SG90 + ИК на руку", b.fire ? "crit" : ""],
+    ["Открытий за сутки", String(b.opens), "люди подходили к урне", ""],
+    ["Wi-Fi", b.online ? b.rssi + " dBm" : "нет связи", "прошивка " + b.fw, b.online ? "" : "crit"]
+  ];
+  $("sensors").innerHTML = S.map(function (s) { return '<div class="sensor ' + s[3] + '"><div class="l">' + s[0] + '</div><div class="v">' + s[1] + '</div><div class="s">' + s[2] + '</div></div>'; }).join("");
+  var tr = trucks.filter(function (t) { return t.route.indexOf(b) >= t.idx && t.route.indexOf(b) >= 0; })[0];
+  var F = [
+    b.live ? ["Заполнится до " + LIVE.cfg.full_pct + "%", liveForecast().txt] : ["Заполнится до 80%", b.online ? durH(eta(b)) : "–"],
+    ["Скорость", (b.rate * diurnal(sim.now)).toFixed(1) + " % в час"],
+    ["Вывоз", tr ? "Машина " + tr.id + " · " + tr.plate : b.fill >= 80 ? "ждёт свободную машину" : "не нужен"],
+    ["Последний вывоз", lastDone(b)],
+    ["Водитель", b.live ? "команда SmartBin" : b.driver && drvById(b.driver) ? drvById(b.driver).name + " · " + (drvById(b.driver).plate || "") : "не назначен"],
+    ["Telegram", "тревоги о полной урне и огне"]
+  ];
+  $("binFacts").innerHTML = F.map(function (f) { return '<div><span>' + f[0] + '</span><span>' + esc(f[1]) + '</span></div>'; }).join("");
+  $("binActions").innerHTML = b.live ? (LIVE.real ? '' : '<button class="btn" data-act="fire">Проверить тревогу о пожаре (демо)</button>') :
+    '<button class="btn primary" data-act="route">Отправить в маршрут</button><button class="btn" data-act="lid">' + (b.fire ? "Крышка заблокирована" : "Открыть крышку (демо)") + '</button>' + (crm.role === "manager" ? '<button class="btn" data-act="edit">Изменить урну</button>' : '') + (crm.role === "driver" && crm.me && b.driver === crm.me.id ? '<button class="btn" data-act="collect">Отметить вывоз</button>' : '');
+  $("ctrlBox").hidden = !b.live;
+  if (b.live) renderCtrl();
+  var fb = $("binFire");
+  fb.hidden = !b.fire;
+  if (b.fire) fb.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="var(--red)"><path d="M12 2c3 4 7 7 7 12a7 7 0 0 1-14 0c0-3 2-5 3-7 0 2 1 3 2 3 0-3 0-5 2-8z"/></svg><div><b>Датчик пламени сработал.</b> Крышка закрыта, чтобы огню не хватало воздуха, и не откроется, пока пламени нет 5 секунд. На урне мигает красный и пищит зуммер.</div>';
+  var t0 = b.hist[0].t, tEnd = b.hist[b.hist.length - 1].t;
+  $("chBinS").textContent = b.histLive ? "живые данные со стенда, последние 2 часа" : "резкое падение = вывоз";
+  $("chBinT").textContent = b.histLive ? "Заполнение за 2 часа" : "Заполнение за 24 часа";
+  var pts = b.hist.map(function (h, i) { return [i, h.v]; }); pts[pts.length - 1] = [pts.length - 1, b.fill];
+  lineChart($("chBin"), [{ pts: pts, color: ST_COLOR[st] === "var(--grey)" ? "var(--muted)" : "var(--lime)", area: true, end: true }], { h: 260, unit: "%", ymax: 100, threshold: b.live ? LIVE.cfg.full_pct : 80, thresholdLabel: b.live ? "полная " + LIVE.cfg.full_pct + "%" : "к вывозу 80%", xticks: [0, 12, 24, 36, 48].map(function (k) { return [k, hm(t0 + k * (tEnd - t0) / 48)]; }) });
+  $("binJson").innerHTML = jsonHTML(pk);
+  if (b.live && LIVE.real && LIVE.ctl.log.length) {
+    var SV = { fire: "fire", fireout: "done", full: "full", done: "done", door: "info", cmd: "info", on: "done", info: "info" };
+    $("binFeed").innerHTML = LIVE.ctl.log.slice(0, 40).map(function (e) { return '<li style="cursor:default"><span class="sev ' + (SV[e.type] || "info") + '"></span><div><div class="t1">' + esc(e.text) + '</div></div><time>' + hm(e.t) + '</time></li>'; }).join("");
+  } else {
+    var mine = events.filter(function (e) { return e.bin === b.id; });
+    $("binFeed").innerHTML = feedHTML(mine, 30);
+  }
+}
+function lastDone(b) { for (var i = 0; i < events.length; i++) if (events[i].bin === b.id && events[i].type === "done") return hm(events[i].t); for (var j = b.hist.length - 1; j > 0; j--) if (b.hist[j].v < b.hist[j - 1].v - 20) return hm(b.hist[j].t); return "больше суток назад"; }
+function renderRoutes() {
+  drawMap(maps[1]);
+  var total = 0;
+  $("trucks").innerHTML = trucks.map(function (t) {
+    var left = Math.max(0, t.route.length - t.idx); total += left;
+    var pct = t.route.length ? t.idx / t.route.length * 100 : 100;
+    var st = left ? '<span class="pill" style="color:var(--blue)"><i></i>в пути</span>' : '<span class="pill off"><i></i>ждёт заявок</span>';
+    return '<div class="truckc"><div class="h"><span class="ava sm" style="--c:' + t.color + '">' + t.letter + '</span><span class="muted">' + t.plate + ' · ' + t.driver + '</span><span class="r">' + st + '</span></div>' +
+      '<div class="muted" style="font-size:12px">' + bins.filter(function (b) { return b.driver === t.driverId; }).length + ' урн закреплено · вывезено за смену ' + t.done + ' · загрузка ' + Math.min(100, t.load) + '%</div>' +
+      '<div class="prog"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
+      '<div class="stops">' + (t.route.length ? t.route.map(function (b, i) { return '<span class="' + (i < t.idx ? "done" : i === t.idx ? "next" : "") + '">' + b.id + '</span>'; }).join("") : '<span>полных урн в зоне нет</span>') + '</div></div>';
+  }).join("");
+  $("trucksSum").textContent = total + " остановок впереди";
+}
+function renderAlerts() {
+  var list = events.filter(function (e) {
+    if (alertF === "all") return true;
+    if (alertF === "fire") return e.type === "fire" || e.type === "fireout";
+    if (alertF === "done") return e.type === "done";
+    if (alertF === "off") return e.type === "off" || e.type === "on";
+    return e.type === alertF;
+  });
+  $("feedAll").innerHTML = feedHTML(list, 150);
+}
+var anDays = (function () { var a = []; var r = rng(7); for (var i = 29; i >= 0; i--) { var d = new Date(START - i * 864e5); var wk = d.getDay() === 0 || d.getDay() === 6; a.push({ d: d, v: Math.round((wk ? 150 : 128) + r() * 34), fires: r() < 0.12 ? 1 : 0 }); } return a; })();
+function renderAnalytics() {
+  var avgV = anDays.reduce(function (s, d) { return s + d.v; }, 0) / anDays.length;
+  var saved = 1 - avgV / 312;
+  var kmPlan = 6 * 140 * 30, kmFact = kmPlan * (1 - saved * 0.85);
+  var fuel = (kmPlan - kmFact) * 0.35;
+  var K = [
+    ["Вывозов меньше, чем по графику", "−" + Math.round(saved * 100) + "%", "в среднем " + Math.round(avgV) + " вместо 312 в день", "good"],
+    ["Пробег мусоровозов за месяц", Math.round(kmFact / 1000) + "<small> тыс км</small>", "по графику было бы " + Math.round(kmPlan / 1000) + " тыс км", ""],
+    ["Сэкономлено на топливе", (fuel * 310 / 1e6).toFixed(1) + "<small> млн ₸</small>", Math.round(fuel) + " л дизеля, оценка", "good"],
+    ["Меньше CO₂", (fuel * 2.68 / 1000).toFixed(1) + "<small> т</small>", "за 30 дней, оценка", ""]
+  ];
+  $("anKpis").innerHTML = K.map(function (k) { return '<div class="kpi ' + k[3] + '"><div class="l">' + k[0] + '</div><div class="v">' + k[1] + '</div><div class="s">' + k[2] + '</div></div>'; }).join("");
+  vbars($("chDays"), anDays.map(function (d, i) { return { v: d.v, l: i % 5 === 4 ? pad(d.d.getDate()) + "." + pad(d.d.getMonth() + 1) : "", c: "var(--green)" }; }), { ymax: 350, yticks: [0, 100, 200, 300], ref: 312, refLabel: "по графику 312" });
+  var hrs = []; for (var h = 0; h < 24; h++) { var t = new Date(START).setHours(h, 30, 0, 0); hrs.push({ v: Math.round(diurnal(t) * 820), l: h % 3 === 0 ? pad(h) : "", c: h >= 12 && h <= 14 || h >= 18 && h <= 20 ? "var(--amber)" : "var(--green)" }); }
+  vbars($("chHours"), hrs, { ymax: 1200, yticks: [0, 400, 800, 1200] });
+  $("distRows").innerHTML = DISTRICTS.map(function (d, i) {
+    var bs = bins.filter(function (b) { return b.d === i; }), on = bs.filter(function (b) { return b.online; });
+    var avg = on.reduce(function (s, b) { return s + b.fill; }, 0) / on.length;
+    var full = on.filter(function (b) { return b.fill >= 80; }).length;
+    var dn = Math.round(doneToday * bs.length / bins.length);
+    return '<tr><td>' + d.name + '</td><td class="num">' + bs.length + '</td><td class="num"><span class="bar"><i style="width:' + avg.toFixed(0) + '%;background:' + (avg >= 65 ? "var(--amber)" : "var(--green)") + '"></i></span>' + Math.round(avg) + '%</td><td class="num">' + full + '</td><td class="num">' + dn + '</td><td class="num">' + (i === 3 ? 2 : i === 1 || i === 5 ? 1 : 0) + '</td></tr>';
+  }).join("");
+}
+function renderEco() {
+  var online = bins.filter(function (b) { return b.online; }).length;
+  var fires = bins.filter(function (b) { return b.fire; }).length;
+  var nodes = [
+    { x: 30, y: 60, w: 210, h: 92, t: "Урна SmartBin", s: "ESP32 + 4 датчика", m: online + " на связи", c: "" },
+    { x: 30, y: 190, w: 210, h: 92, t: "Стенд SB-0001", s: "настоящая плата команды", m: LIVE.real ? "живые данные" : "Wi-Fi + Telegram", c: "" },
+    { x: 30, y: 320, w: 210, h: 92, t: "Мусоровоз", s: "GPS и отметка вывоза", m: trucks.length + " машин", c: "dev" },
+    { x: 395, y: 150, w: 210, h: 140, t: "SmartBin Cloud", s: "приём пакетов, история,", s2: "прогноз и маршруты", m: "пакет раз в 30 с", c: "core" },
+    { x: 760, y: 20, w: 210, h: 66, t: "Панель диспетчера", s: "этот сайт", c: "" },
+    { x: 760, y: 104, w: 210, h: 66, t: "Telegram-бот", s: "тревоги: огонь, полная", c: "" },
+    { x: 760, y: 188, w: 210, h: 66, t: "Приложение водителя", s: "маршрут в телефоне", c: "dev" },
+    { x: 760, y: 272, w: 210, h: 66, t: "Отчёты для акимата", s: "районы, экономия", c: "dev" },
+    { x: 760, y: 356, w: 210, h: 66, t: "Карта для жителей", s: "где свободная урна", c: "dev" }
+  ];
+  var core = nodes[3], h = [];
+  function edge(a, bx, by, dur, k) {
+    var x1 = a.x + a.w, y1 = a.y + a.h / 2, d = "M" + x1 + " " + y1 + " C" + (x1 + 80) + " " + y1 + " " + (bx - 80) + " " + by + " " + bx + " " + by;
+    h.push('<path class="edge" id="e' + k + '" d="' + d + '"/>');
+    h.push('<circle class="flow-dot" r="4"><animateMotion dur="' + dur + 's" repeatCount="indefinite"><mpath href="#e' + k + '"/></animateMotion></circle>');
+  }
+  [0, 1, 2].forEach(function (i) { edge(nodes[i], core.x, core.y + 30 + i * 40, 2.4 + i * .4, i); });
+  [4, 5, 6, 7, 8].forEach(function (i, k) {
+    var n = nodes[i], x1 = core.x + core.w, y1 = core.y + 20 + k * 25, d = "M" + x1 + " " + y1 + " C" + (x1 + 80) + " " + y1 + " " + (n.x - 80) + " " + (n.y + n.h / 2) + " " + n.x + " " + (n.y + n.h / 2);
+    h.push('<path class="edge" id="o' + k + '" d="' + d + '"/>');
+    h.push('<circle class="flow-dot" r="4" style="fill:' + (i === 5 && fires ? "var(--red)" : "var(--lime)") + '"><animateMotion dur="' + (2 + k * .3) + 's" repeatCount="indefinite"><mpath href="#o' + k + '"/></animateMotion></circle>');
+  });
+  nodes.forEach(function (n) {
+    h.push('<g class="node ' + n.c + '"><rect x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + n.h + '" rx="14"/>');
+    var ty = n.y + (n.h > 80 ? 30 : 28);
+    h.push('<text class="t" x="' + (n.x + 16) + '" y="' + ty + '">' + n.t + '</text>');
+    h.push('<text class="s" x="' + (n.x + 16) + '" y="' + (ty + 20) + '">' + n.s + '</text>');
+    if (n.s2) h.push('<text class="s" x="' + (n.x + 16) + '" y="' + (ty + 37) + '">' + n.s2 + '</text>');
+    if (n.m) h.push('<text class="m" x="' + (n.x + 16) + '" y="' + (n.y + n.h - 14) + '">' + n.m + '</text>');
+    h.push('</g>');
+  });
+  $("flow").innerHTML = h.join("");
+  var rows = [
+    ["Датчики заполнения и огня на ESP32", "работает", "ok"],
+    ["Telegram-бот с тревогами", "работает", "ok"],
+    ["Автокрышка на руку, блокировка при огне", "работает", "ok"],
+    ["Диспетчерская панель (этот сайт)", "демо", "live"],
+    ["Облако, куда плата шлёт пакеты", LIVE.real ? "подключено" : "следующий шаг", LIVE.real ? "ok" : "soon"],
+    ["Приложение водителя и отчёты", "в разработке", "off"]
+  ];
+  $("ecoStatus").innerHTML = rows.map(function (r) { return '<div class="status-row"><span>' + r[0] + '</span><span class="r tag ' + r[2] + '">' + r[1] + '</span></div>'; }).join("");
+  $("ecoJson").innerHTML = jsonHTML(packet(LIVE));
+  $("ecoJsonS").textContent = LIVE.real ? "живые данные" : "симуляция, пока плата не подключена";
+}
+function renderLive() {
+  var p = $("pillLive");
+  if (LIVE.real && Date.now() - LIVE.real.at < 120e3) { p.className = "pill live"; p.querySelector("span").textContent = "Стенд SB-0001 на связи"; }
+  else { p.className = "pill off"; p.querySelector("span").textContent = "Стенд: симуляция"; }
+}
+function renderAll(force) {
+  renderFire(); renderLive();
+  $("clock").textContent = hm(sim.now) + (sim.speed > 1 ? " ×" + sim.speed : "");
+  if (view === "overview") renderOverview();
+  if (view === "bins") renderBins();
+  if (view === "bin") renderBin();
+  if (view === "routes") renderRoutes();
+  if (view === "alerts" && (force || eventsDirty)) renderAlerts();
+  if (view === "analytics" && force) renderAnalytics();
+  if (view === "team" && (force || teamDirty || (tickN % 5 === 0 && !teamBusy()))) renderTeam();
+  if (view === "ecosystem") { if (force || tickN % 5 === 0) renderEco(); }
+  eventsDirty = false;
+  lastSeenSeq = evSeq;
+}
+
+/* ---------- simulation ---------- */
+var tickN = 0;
+function tick() {
+  tickN++;
+  var dt = 1000 * sim.speed, prevHalf = Math.floor(sim.now / 1800e3);
+  var prevDay = new Date(sim.now).getDate();
+  sim.now += dt;
+  if (new Date(sim.now).getDate() !== prevDay) { doneToday = 0; trucks.forEach(function (t) { t.done = 0; }); }
+  var hours = dt / 3600e3, df = diurnal(sim.now);
+  bins.forEach(function (b) {
+    if (!b.online) return;
+    if (b.live && LIVE.real) return;
+    if (b.live) { b.fill = clamp(44 + Math.sin(tickN / 9) * 1.5 + (R() - .5), 0, 100); b.seen = sim.now; return; }
+    var was = b.fill;
+    b.fill = clamp(b.fill + b.rate * hours * df * (0.6 + R() * 0.8), 0, 100);
+    if (R() < hours * b.rate * 0.9 * df) b.opens++;
+    b.seen = sim.now - R() * 30000;
+    if (was < 80 && b.fill >= 80) addEvent("full", b);
+  });
+  // fire lifecycle
+  bins.forEach(function (b) { if (b.fire) { b.fire--; if (!b.fire) addEvent("fireout", b); } });
+  if (tickN % 70 === 15 || (tickN === 1)) { var c = bins[1 + Math.floor(R() * (bins.length - 1))]; if (c && !c.live && c.online && !c.fire) { c.fire = 26; addEvent("fire", c); } }
+  // connectivity flicker
+  if (R() < 0.03) { var o = bins[1 + Math.floor(R() * (bins.length - 1))]; if (o && o.online && !o.fire && [17, 88, 143, 260].indexOf(bins.indexOf(o)) < 0) { o.online = false; o.seen = sim.now; addEvent("off", o); setTimeout(function () { o.online = true; addEvent("on", o); }, 9000 + R() * 9000); } }
+  // trucks
+  trucks.forEach(function (t) {
+    if (t.wait > 0) { t.wait--; return; }
+    if (t.idx >= t.route.length) {
+      if (dist(t, t.depot) > 3) moveTo(t, t.depot); else { t.load = Math.max(0, t.load - 40); }
+      if (tickN % 4 === t.id % 4) planRoute(t);
+      return;
+    }
+    var target = t.route[t.idx];
+    if (target.fire || !target.online) { t.idx++; return; }
+    if (moveTo(t, target)) {
+      target.fill = 1 + R() * 3; t.idx++; t.done++; doneToday++; t.load += 6; t.wait = 1;
+      addEvent("done", target, "Машина " + t.id + " · " + t.plate);
+    }
+  });
+  // history points
+  if (Math.floor(sim.now / 1800e3) !== prevHalf) {
+    bins.forEach(function (b) { if (b.histLive) return; b.hist.shift(); b.hist.push({ t: sim.now, v: b.fill }); });
+  }
+  renderAll(false);
+}
+function moveTo(t, p) {
+  var sp = 7 + Math.min(sim.speed, 300) / 300 * 9, d = dist(t, p);
+  if (sim.speed === 1) sp = 2.5;
+  if (d <= sp) { t.x = p.x; t.y = p.y; t.km += d * 0.025; return true; }
+  t.x += (p.x - t.x) / d * sp; t.y += (p.y - t.y) / d * sp; t.km += sp * 0.025; return false;
+}
+
+/* ---------- control panel for SB-0001 ---------- */
+var CMD_NAME = { open: "Открыть крышку", close: "Закрыть крышку", beep: "Подать сигнал", service_on: "Вынос мусора: начать", service_off: "Вынос мусора: готово", selftest: "Тест датчиков", reboot: "Перезагрузка", ota: "Обновление прошивки" };
+LIVE.service = false; LIVE.stats.empties = 4;
+LIVE.cfg.lock_on = false; LIVE.cfg.lock_from = "23:00"; LIVE.cfg.lock_to = "07:00";
+var rebootArm = 0;
+// fill forecast for the bench: linear trend over the last hour of live points (or the simulated rate)
+function liveForecast() {
+  var F = LIVE.cfg.full_pct;
+  if (LIVE.fill >= F) return { h: 0, txt: "уже полная" };
+  var rate = null;
+  if (LIVE.histLive && LIVE.hist.length > 5) {
+    var t1 = LIVE.hist[LIVE.hist.length - 1].t, pts = LIVE.hist.filter(function (p) { return t1 - p.t <= 3600e3; });
+    var n = pts.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    pts.forEach(function (p) { var x = (p.t - t1) / 3600e3; sx += x; sy += p.v; sxx += x * x; sxy += x * p.v; });
+    var den = n * sxx - sx * sx; rate = den ? (n * sxy - sx * sy) / den : 0;
+  } else if (!LIVE_URL) rate = LIVE.rate;
+  if (rate == null) return { h: null, txt: "мало данных" };
+  if (rate < 0.3) return { h: null, txt: "не растёт" };
+  var h = (F - LIVE.fill) / rate;
+  return { h: h, txt: "через " + durH(h), rate: rate };
+}
+var CMD_ST = { pending: ["ждёт", "warn"], sent: ["отправлена на плату", "warn"], done: ["выполнено", "ok"], failed: ["плата отказала", "crit"], expired: ["плата не ответила", "crit"] };
+var formDirty = false;
+function getPin() { var v = $("pin").value.trim(); if (v) return v; try { return localStorage.getItem("sbPin") || ""; } catch (e) { return ""; } }
+function setMsg(t, cls) { var m = $("cMsg"); m.textContent = t; m.className = "msg " + (cls || ""); }
+function renderCtrl() {
+  var live = !!LIVE_URL, on = LIVE.online && (!live || (LIVE.real && Date.now() - LIVE.real.at < 120e3));
+  $("ctrlMode").textContent = live ? (on ? "команды уходят на плату, ответ за 3–5 секунд" : "стенд не на связи: команды подождут минуту") : "демо в превью: на сайте smartbin-azure.vercel.app/cloud эти кнопки управляют настоящей платой";
+  $("pinRow").hidden = !live || !!(function () { try { return localStorage.getItem("sbPin"); } catch (e) { return ""; } })();
+  $("cOpen").disabled = !!LIVE.fire; $("cOpen").title = LIVE.fire ? "При огне крышка заблокирована" : "";
+  $("cmdList").innerHTML = LIVE.ctl.cmds.slice(0, 5).map(function (c) {
+    var st = CMD_ST[c.status] || ["", ""];
+    return '<li><time>' + hm(c.at) + '</time><span>' + (CMD_NAME[c.cmd] || c.cmd) + '</span><span class="r pill ' + st[1] + '" style="padding:2px 8px">' + st[0] + '</span>' + (c.msg ? '<span class="cmsg">' + esc(c.msg) + '</span>' : '') + '</li>';
+  }).join("") || '<li class="empty">Команд пока не было</li>';
+  var real = LIVE.real, upd = real ? Math.max(0, Math.round((Date.now() - real.at) / 1000)) : null;
+  var svc = real ? !!real.service : LIVE.service, locked = real ? !!real.locked : false, fc = liveForecast();
+  var st = [
+    ["Связь", on ? (upd != null ? "пакет " + upd + " с" : "на связи") : "нет связи", on ? "good" : "crit"],
+    ["Режим", LIVE.fire ? "пожар" : svc ? "вынос мусора" : locked ? "ночь, закрыто" : "обычный", LIVE.fire ? "crit" : svc || locked ? "warn" : ""],
+    ["Полная через", fc.h === 0 ? "уже полная" : fc.h == null ? fc.txt : fc.h >= 72 ? "> 3 суток" : fc.h >= 3 ? Math.round(fc.h) + " ч" : durH(fc.h), fc.h != null && fc.h < 1 ? "warn" : ""],
+    ["Заполнение", Math.round(LIVE.fill) + "%", LIVE.fill >= LIVE.cfg.full_pct ? "crit" : LIVE.fill >= LIVE.cfg.warn_pct ? "warn" : ""],
+    ["Крышка", LIVE.fire ? "заблокирована" : (real ? real.door : LIVE.door) ? "открыта" : "закрыта", LIVE.fire ? "crit" : ""],
+    ["Огонь", LIVE.fire ? "ОГОНЬ" : "нет", LIVE.fire ? "crit" : "good"]
+  ];
+  var sb = $("cService");
+  sb.dataset.cmd = svc ? "service_off" : "service_on"; sb.classList.toggle("on", svc);
+  sb.querySelector("span").textContent = svc ? "Готово, закрыть" : "Вынос мусора";
+  var rb = $("cReboot"); rb.classList.toggle("confirm", Date.now() < rebootArm);
+  rb.querySelector("span").textContent = Date.now() < rebootArm ? "Точно? Ещё раз" : "Перезагрузка";
+  $("cOpen").disabled = !!LIVE.fire || locked; $("cOpen").title = LIVE.fire ? "При огне крышка заблокирована" : locked ? "Ночная блокировка" : "";
+  var fw = real && real.fw;
+  $("otaNote").innerHTML = (fw ? "Сейчас на плате: <b class=\"mono\">" + esc(fw) + "</b>. " : "") + "Вставьте прямую ссылку на скомпилированный .bin (Arduino IDE: Скетч → Экспорт бинарного файла). Плата скачает его и перезагрузится. В одной сети с платой можно и без ссылки: Arduino IDE → Порт → SmartBin-SB0001.";
+  $("ctrlState").innerHTML = st.map(function (x) { return '<div class="' + x[2] + '"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join("");
+  if (!formDirty && !$("setForm").contains(document.activeElement)) {
+    $("sFull").value = LIVE.cfg.full_pct; $("sWarn").value = LIVE.cfg.warn_pct; $("sOpen").value = LIVE.cfg.open_sec; $("sSound").checked = !!LIVE.cfg.sound;
+    $("sLock").checked = !!LIVE.cfg.lock_on; $("sFrom").value = LIVE.cfg.lock_from || "23:00"; $("sTo").value = LIVE.cfg.lock_to || "07:00";
+  }
+  var d = LIVE.ctl.device, sync;
+  if (live && !LIVE.real) sync = "Плата ещё не присылала данных.";
+  else if (LIVE.ctl.devVer === LIVE.ctl.ver) sync = '<span style="color:var(--lime)">✓ Плата работает с этими настройками</span>';
+  else sync = '<span style="color:var(--amber)">Ждём, пока плата заберёт новые настройки…</span>';
+  if (d && d.settings && d.settings.full_pct != null) sync += '<br><span class="faint">На плате: полная ' + d.settings.full_pct + '%, скоро ' + d.settings.warn_pct + '%, крышка ' + d.settings.open_sec + ' с, звук ' + (d.settings.sound ? "вкл" : "выкл") + (d.settings.lock_on ? ', ночью закрыто ' + d.settings.lock_from + '–' + d.settings.lock_to : d.settings.lock_on === false ? ', без ночной блокировки' : '') + '</span>';
+  $("sSync").innerHTML = sync;
+  var sv = (d && d.stats) || (live ? null : LIVE.stats);
+  var S = sv ? [[sv.opens, "открытий крышки"], [sv.empties != null ? sv.empties : "–", "раз выносили мусор"], [sv.fulls, "раз была полной"], [sv.fires, "срабатываний огня"], [sv.blocked, "отказов открыть"]] : [["–", "открытий крышки"], ["–", "раз выносили мусор"], ["–", "раз была полной"], ["–", "срабатываний огня"], ["–", "отказов открыть"]];
+  $("stats").innerHTML = S.map(function (x) { return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join("");
+  var up = LIVE.real && LIVE.real.uptime;
+  $("statsNote").textContent = up ? "· плата работает " + durH(up / 3600) + " без перезагрузки" : live ? "· появится после первого пакета с платы" : "· демо-значения, на сайте Vercel здесь счётчики самой платы";
+}
+function sendControl(payload, ok) {
+  if (!LIVE_URL) { // demo mode
+    setTimeout(function () { ok({ ok: true, demo: true }); }, 200);
+    return;
+  }
+  var pin = getPin();
+  if (!pin) { setMsg("Введите PIN управления ниже.", "err"); $("pin").focus(); return; }
+  fetch("/api/control", { method: "POST", headers: { "Content-Type": "application/json", "X-Control-Pin": pin }, body: JSON.stringify(payload) })
+    .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+    .then(function (x) {
+      if (x.s === 401) { try { localStorage.removeItem("sbPin"); } catch (e) {} $("pin").value = ""; setMsg("PIN не подошёл. Проверьте и попробуйте ещё раз.", "err"); renderCtrl(); return; }
+      if (!x.j.ok) { setMsg(x.j.error || "Сервер не принял запрос.", "err"); return; }
+      try { localStorage.setItem("sbPin", pin); } catch (e) {}
+      ok(x.j); pollLive();
+    }).catch(function () { setMsg("Нет связи с сервером. Проверьте интернет.", "err"); });
+}
+$("ctrlBox").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-cmd]"); if (!b || b.disabled) return;
+  var cmd = b.dataset.cmd;
+  if (cmd === "reboot" && Date.now() > rebootArm) { rebootArm = Date.now() + 4000; renderCtrl(); setTimeout(renderCtrl, 4100); return; }
+  if (cmd === "reboot") rebootArm = 0;
+  sendCmd({ cmd: cmd });
+});
+function sendCmd(payload) {
+  var cmd = payload.cmd;
+  sendControl(payload, function (j) {
+    setMsg("Команда «" + CMD_NAME[cmd] + "» отправлена" + (j.online === false ? ", но стенд сейчас не на связи." : "."), "ok");
+    if (j.demo) {
+      var c = { id: ++LIVE.ctl.seq, cmd: cmd, at: Date.now(), status: "sent" };
+      LIVE.ctl.cmds.unshift(c); renderCtrl();
+      setTimeout(function () {
+        if (cmd === "open" && (LIVE.fire || LIVE.fill >= LIVE.cfg.full_pct)) { c.status = "failed"; c.msg = LIVE.fire ? "огонь" : "урна полная"; LIVE.stats.blocked++; }
+        else if (cmd === "service_on") { c.status = "done"; c.msg = "крышка открыта, ждёт «Готово»"; LIVE.service = true; LIVE.door = true; }
+        else if (cmd === "service_off") { c.status = "done"; c.msg = "крышка закрыта, вывоз засчитан"; LIVE.service = false; LIVE.door = false; LIVE.stats.empties++; LIVE.fill = 3; }
+        else if (cmd === "selftest") { c.status = "done"; c.msg = "дальномер ок (6.4 см) · огонь: норма, AO 180 · ИК: свободно · серво ок · пищалка ок · OLED ок"; }
+        else if (cmd === "reboot") { c.status = "done"; c.msg = "плата перезагрузится через секунду"; }
+        else if (cmd === "ota") { c.status = "failed"; c.msg = "демо: в превью прошивка не скачивается"; }
+        else { c.status = "done"; if (cmd === "open") { LIVE.door = true; LIVE.stats.opens++; setTimeout(function () { LIVE.door = false; renderAll(false); }, LIVE.cfg.open_sec * 1000); } if (cmd === "close") LIVE.door = false; }
+        addEvent("info", LIVE, (c.status === "done" ? "Плата выполнила: " : "Плата отказала: ") + CMD_NAME[cmd].toLowerCase());
+        renderAll(false);
+      }, 1500);
+    }
+  });
+}
+$("otaForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var u = $("otaUrl").value.trim();
+  if (!/^https?:\/\/\S+\.bin(\?\S*)?$/i.test(u)) { setMsg("Нужна прямая ссылка на файл .bin.", "err"); return; }
+  sendCmd({ cmd: "ota", url: u });
+});
+["sFull", "sWarn", "sOpen", "sSound", "sLock", "sFrom", "sTo"].forEach(function (id) { $(id).addEventListener("input", function () { formDirty = true; }); });
+$("setForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var x = { full_pct: +$("sFull").value, warn_pct: +$("sWarn").value, open_sec: +$("sOpen").value, sound: $("sSound").checked,
+    lock_on: $("sLock").checked, lock_from: $("sFrom").value || "23:00", lock_to: $("sTo").value || "07:00" };
+  if (!(x.full_pct >= 50 && x.full_pct <= 100)) { $("sSync").innerHTML = '<span style="color:var(--red)">Порог «полная» должен быть от 50 до 100%.</span>'; return; }
+  if (!(x.warn_pct >= 10 && x.warn_pct < x.full_pct)) { $("sSync").innerHTML = '<span style="color:var(--red)">Порог «скоро» должен быть меньше порога «полная».</span>'; return; }
+  if (!(x.open_sec >= 1 && x.open_sec <= 30)) { $("sSync").innerHTML = '<span style="color:var(--red)">Время открытия от 1 до 30 секунд.</span>'; return; }
+  sendControl({ settings: x }, function (j) {
+    formDirty = false;
+    LIVE.cfg = j.settings || x;
+    if (j.demo) { LIVE.ctl.ver++; setTimeout(function () { LIVE.ctl.devVer = LIVE.ctl.ver; LIVE.ctl.device = { settings: LIVE.cfg }; renderAll(false); }, 1500); addEvent("info", LIVE, "Новые настройки отправлены на плату"); }
+    else LIVE.ctl.ver = j.settings_ver;
+    renderAll(false);
+  });
+});
+
+/* ---------- live ESP32 (works when hosted with /api/live) ---------- */
+var LIVE_URL = /(^|\.)vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? "/api/live" : null;
+var liveBusy = false, liveSig = "";
+function pollLive() {
+  if (!window.fetch || !LIVE_URL || liveBusy) return;
+  liveBusy = true;
+  fetch(LIVE_URL + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+    liveBusy = false;
+    if (j && j.settings) {
+      if (!formDirty) LIVE.cfg = j.settings;
+      LIVE.ctl.ver = j.settings_ver; LIVE.ctl.devVer = j.device ? j.device.settingsVer : 0; LIVE.ctl.device = j.device || null;
+      LIVE.ctl.cmds = j.cmds || []; LIVE.ctl.log = j.log || [];
+    }
+    if (!j || typeof j.fill !== "number") { if (view === "bin" && selId === "SB-0001") renderCtrl(); throw 0; }
+    var wasFire = LIVE.fire, wasFull = LIVE.fill >= LIVE.cfg.full_pct;
+    LIVE.real = { fill: j.fill, distance: j.distance, fire: !!j.fire, flame: j.flame || 0, door: !!j.door, at: j.at || Date.now(), uptime: j.uptime || 0, service: !!j.service, locked: !!j.locked, fw: j.fw || "" };
+    LIVE.fill = clamp(j.fill, 0, 100); LIVE.fire = j.fire ? 999 : 0; LIVE.door = !!j.door; LIVE.seen = LIVE.real.at; LIVE.online = Date.now() - LIVE.real.at < 120e3;
+    LIVE.rssi = j.rssi || LIVE.rssi;
+    if (j.hist && j.hist.length > 1) {
+      var t1 = Date.now(), pts = [];
+      for (var k = 48; k >= 0; k--) {
+        var tk = t1 - k * 150e3, v = null;
+        for (var q = j.hist.length - 1; q >= 0; q--) if (j.hist[q][0] <= tk) { v = j.hist[q][1]; break; }
+        pts.push({ t: tk, v: v == null ? j.hist[0][1] : v });
+      }
+      LIVE.hist = pts; LIVE.histLive = true;
+    } else LIVE.hist[LIVE.hist.length - 1] = { t: Date.now(), v: LIVE.fill };
+    if (!wasFire && LIVE.fire) addEvent("fire", LIVE);
+    if (wasFire && !LIVE.fire) addEvent("fireout", LIVE);
+    if (!wasFull && LIVE.fill >= LIVE.cfg.full_pct) addEvent("full", LIVE);
+    // моментально перерисовываем всё, что зависит от стенда
+    var sig = [j.at, j.fire, j.door, j.fill, j.service, j.locked].join("|");
+    if (sig !== liveSig) { liveSig = sig; renderFire(); renderLive(); if (maps[0]) drawMap(maps[0]); if (view === "overview") renderOverview(); if (view === "alerts") renderAlerts(); }
+    if (view === "bin" && selId === "SB-0001") renderBin();
+  }).catch(function () { liveBusy = false; /* no backend here: keep simulating */ });
+}
+function liveLoop() { pollLive(); setTimeout(liveLoop, document.hidden ? 5000 : 1000); }
+
+/* ---------- CRM: руководитель, водители, урны ---------- */
+var CRM_API = LIVE_URL ? "/api/crm" : null;
+var teamDirty = true, teamTab = "drivers", teamQ = "", teamD = "all", teamDrv = "all", teamPage = 1, teamSel = {}, loginRole = "manager", drvAll = false, crmLast = "";
+var CRM_KINDS = ["Двор", "Остановка", "Парк", "ТРЦ", "Школа", "Рынок", "Стенд"], CRM_VOLS = [10, 120, 240, 660, 1100];
+function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+var auth = lsGet("sbAuth");
+function authHdr() { return !auth ? "" : auth.role === "manager" ? "m:" + auth.pin : "d:" + auth.id + ":" + auth.code; }
+function initials(n) { return String(n || "?").split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase(); }
+function drvTag(id) { var d = drvById(id); return d ? '<span class="dtag" style="--c:' + d.color + '"><i></i>' + esc(d.name) + '</span>' : '<span class="faint">не назначен</span>'; }
+function teamBusy() { var a = document.activeElement; return !$("modalBg").hidden || !!(a && $("teamRoot").contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)); }
+function myBins(id) { return bins.filter(function (b) { return b.driver === id; }); }
+function truckOf(id) { for (var i = 0; i < trucks.length; i++) if (trucks[i].driverId === id) return trucks[i]; return null; }
+function fillBar(b) { var st = status(b); return '<span class="bar"><i style="width:' + b.fill.toFixed(0) + '%;background:' + ST_COLOR[st] + '"></i></span>'; }
+
+function crmSet(j) {
+  var sig = JSON.stringify([j.role, j.drivers, j.bins]);
+  crm.role = j.role; crm.me = j.me || null; if (j.log) crm.log = j.log; crm.seq = j.seq || crm.seq;
+  if (sig !== crmLast) { crmLast = sig; crm.drivers = j.drivers; crm.bins = j.bins || {}; applyCrm(); }
+  teamDirty = true; syncUser(); renderAll(false);
+}
+function crmLoad() {
+  if (!CRM_API || !window.fetch) return;
+  fetch(CRM_API, { cache: "no-store", headers: { "X-Auth": authHdr() } }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.ok) return;
+    if (auth && j.role === "guest") { auth = null; lsSet("sbAuth", null); }
+    crmSet(j);
+  }).catch(function () {});
+}
+function crmOp(p, cb) {
+  cb = cb || function () {};
+  if (!CRM_API) { var r = demoOp(p); if (r.error) return cb(r.error); lsSet("sbCrmDemo", { drivers: crm.drivers, bins: crm.bins, seq: crm.seq, log: crm.log }); crmLast = ""; crmSet({ role: crm.role, me: crm.me, drivers: crm.drivers, bins: crm.bins, seq: crm.seq }); return cb(null, r); }
+  fetch(CRM_API, { method: "POST", headers: { "Content-Type": "application/json", "X-Auth": p.auth || authHdr() }, body: JSON.stringify(p) })
+    .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+    .then(function (x) {
+      if (!x.j || !x.j.ok) { if (x.s === 401 && p.op !== "login") logout(); return cb((x.j && x.j.error) || "Ошибка сервера"); }
+      crmSet(x.j); cb(null, x.j);
+    }).catch(function () { cb("Нет связи с сервером. Попробуйте ещё раз."); });
+}
+// demo mode (страница без сервера): те же действия, хранятся в этом браузере
+function demoOp(p) {
+  var me = crm.me || { name: "Руководитель" }, isM = crm.role === "manager";
+  function log(t) { crm.log.unshift({ t: Date.now(), who: me.name, text: t }); crm.log = crm.log.slice(0, 300); }
+  function cur(id) { return crm.bins[id] || (crm.bins[id] = {}); }
+  if (p.op === "login") {
+    if (p.role === "manager") { if (!/^\d{4,8}$/.test(p.pin || "")) return { error: "PIN: от 4 до 8 цифр" }; crm.role = "manager"; crm.me = { role: "manager", name: "Руководитель" }; return {}; }
+    var d = drvById(p.id); if (!d || d.active === false || d.code !== p.code) return { error: "Неверный код водителя" };
+    crm.role = "driver"; crm.me = { role: "driver", id: d.id, name: d.name }; return {};
+  }
+  if (p.op === "bin.collect") { cur(p.id).lastDone = Date.now(); log("Вывез урну " + p.id); return {}; }
+  if (p.op === "bin.note") { cur(p.id).note = p.note; log("Заметка к " + p.id); return {}; }
+  if (!isM) return { error: "Это может только руководитель" };
+  if (p.op === "driver.create" || p.op === "driver.update") {
+    if (!String(p.name || "").trim()) return { error: "Укажите имя водителя" };
+    if (!/^\d{4,6}$/.test(p.code || "")) return { error: "Код водителя: 4–6 цифр" };
+    var o = { name: p.name.trim(), phone: p.phone || "", plate: (p.plate || "").toUpperCase(), code: p.code, color: p.color, active: p.active !== false };
+    if (p.op === "driver.create") { var nd = Object.assign({ id: "d" + (++crm.seq.driver) }, o); crm.drivers.push(nd); log("Добавил водителя " + nd.name); return { id: nd.id }; }
+    Object.assign(drvById(p.id), o); log("Изменил водителя " + o.name); return {};
+  }
+  if (p.op === "driver.delete") { var dd = drvById(p.id); crm.drivers = crm.drivers.filter(function (x) { return x.id !== p.id; }); Object.keys(crm.bins).forEach(function (k) { if (crm.bins[k].driver === p.id) crm.bins[k].driver = null; }); log("Удалил водителя " + (dd ? dd.name : p.id)); return {}; }
+  if (p.op === "bin.create" || p.op === "bin.update") {
+    if (!String(p.addr || "").trim()) return { error: "Укажите адрес" };
+    var bo = { addr: p.addr.trim(), d: +p.d, kind: p.kind, vol: +p.vol, driver: p.driver || null, note: p.note || "", x: p.x, y: p.y };
+    if (p.op === "bin.create") { var id = "SB-" + String(++crm.seq.bin).padStart(4, "0"); crm.bins[id] = bo; log("Добавил урну " + id + ", " + bo.addr); return { created: id }; }
+    crm.bins[p.id] = Object.assign(cur(p.id), bo, { deleted: false }); log("Изменил урну " + p.id); return {};
+  }
+  if (p.op === "bin.delete") { var ids = p.ids.filter(function (x) { return x !== "SB-0001"; }); ids.forEach(function (x) { cur(x).deleted = true; }); log("Удалил " + (ids.length === 1 ? "урну " + ids[0] : ids.length + " урн")); return {}; }
+  if (p.op === "bin.assign") { var dr = drvById(p.driver); p.ids.forEach(function (x) { cur(x).driver = dr ? dr.id : null; }); log((p.ids.length === 1 ? "Урна " + p.ids[0] : p.ids.length + " урн") + (dr ? " → " + dr.name : ": без водителя")); return {}; }
+  return { error: "Неизвестное действие" };
+}
+function login(p, errEl) {
+  var a = p.role === "manager" ? { role: "manager", pin: p.pin } : { role: "driver", id: p.id, code: p.code };
+  p.op = "login"; p.auth = a.role === "manager" ? "m:" + a.pin : "d:" + a.id + ":" + a.code;
+  crmOp(p, function (err) {
+    if (err) { errEl.textContent = err; return; }
+    auth = a; lsSet("sbAuth", a);
+    if (a.role === "manager") try { localStorage.setItem("sbPin", a.pin); } catch (e) {}
+    teamTab = "drivers"; teamDirty = true; syncUser(); renderAll(true);
+  });
+}
+function logout() {
+  auth = null; lsSet("sbAuth", null); crm.role = "guest"; crm.me = null; teamSel = {};
+  if (CRM_API) crmLoad(); teamDirty = true; syncUser(); if (view === "team") renderAll(true); else location.hash = "team";
+}
+function syncUser() {
+  var r = crm.role, me = crm.me, d = me && me.id ? drvById(me.id) : null;
+  var lbl = r === "driver" ? "Мои урны" : "Команда";
+  $("navTeamT").textContent = lbl; $("tbTeamT").textContent = lbl; VIEWS.team = lbl;
+  CRUMBS.team = r === "driver" ? "Водитель · " + (d ? d.plate : "") : r === "manager" ? "Руководитель · водители и урны" : "Вход для руководителя и водителей";
+  if (view === "team") { $("vtitle").textContent = lbl; $("crumbs").textContent = CRUMBS.team; }
+  $("userChip").innerHTML = r === "guest" ? '<a href="#team">Войти в CRM</a>' :
+    '<span class="ava sm" style="--c:' + (d ? d.color : "var(--lime)") + '">' + initials(me.name) + '</span><span style="flex:1;min-width:0">' + esc(me.name) + '<br><span class="faint">' + (r === "manager" ? "руководитель" : "водитель") + '</span></span><button class="linkbtn" data-k="logout">Выйти</button>';
+}
+
+/* ----- render ----- */
+function renderTeam() {
+  teamDirty = false;
+  var root = $("teamRoot");
+  if (crm.role === "manager") root.innerHTML = teamManager();
+  else if (crm.role === "driver") root.innerHTML = teamDriver();
+  else root.innerHTML = teamLogin();
+}
+function teamLogin() {
+  var opts = crm.drivers.filter(function (d) { return d.active !== false; }).map(function (d, i) {
+    return '<label><input type="radio" name="ldrv" value="' + d.id + '"' + (i === 0 ? " checked" : "") + '><span class="ava sm" style="--c:' + d.color + '">' + initials(d.name) + '</span>' + esc(d.name) + '</label>';
+  }).join("");
+  return '<form class="login" id="loginForm" autocomplete="off"><div><h2>Вход в SmartBin CRM</h2><p class="muted" style="margin:6px 0 0;font-size:13px">Руководитель видит всех водителей и все урны. Водитель видит свои урны и маршрут.</p></div>' +
+    '<div class="seg" role="tablist"><button type="button" data-k="lrole" data-v="manager" class="' + (loginRole === "manager" ? "on" : "") + '">Руководитель</button><button type="button" data-k="lrole" data-v="driver" class="' + (loginRole === "driver" ? "on" : "") + '">Водитель</button></div>' +
+    (loginRole === "manager" ?
+      '<label class="lfield">PIN руководителя<input id="lPin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••••"><small>' + (CRM_API ? "Тот же PIN, что для пульта стенда." : "Демо: подойдёт любой PIN из 4–8 цифр.") + '</small></label>' :
+      '<div class="lfield">Кто вы<div class="drvpick">' + opts + '</div></div><label class="lfield">Код водителя<input id="lCode" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"><small>Код выдаёт руководитель.</small></label>') +
+    '<p class="err" id="lErr"></p><button class="btn primary" type="submit" style="padding:12px">Войти</button></form>';
+}
+function teamManager() {
+  var nb = bins.length, free = bins.filter(function (b) { return !b.driver && !b.live; }).length;
+  var head = '<div class="team-head" style="margin-bottom:16px"><div class="seg">' +
+    [["drivers", "Водители", crm.drivers.length], ["bins", "Урны", nb], ["log", "Журнал", ""]].map(function (t) { return '<button type="button" data-k="ttab" data-v="' + t[0] + '" class="' + (teamTab === t[0] ? "on" : "") + '">' + t[1] + (t[2] !== "" ? "<b>" + t[2] + "</b>" : "") + '</button>'; }).join("") +
+    '</div><div class="r">' + (teamTab === "drivers" ? '<button class="btn primary" data-k="newdrv">+ Водитель</button>' : teamTab === "bins" ? '<button class="btn primary" data-k="newbin">+ Урна</button>' : '') + '</div></div>';
+  if (teamTab === "drivers") {
+    var cards = crm.drivers.map(function (d) {
+      var my = myBins(d.id), full = my.filter(function (b) { var s = status(b); return s === "full" || s === "fire"; }).length, t = truckOf(d.id);
+      var ds = {}; my.forEach(function (b) { ds[DISTRICTS[b.d].name] = 1; });
+      var st = d.active === false ? '<span class="pill off"><i></i>отключён</span>' : t && t.idx < t.route.length ? '<span class="pill" style="color:var(--blue)"><i></i>на маршруте</span>' : '<span class="pill ok"><i></i>в депо</span>';
+      return '<article class="dcard' + (d.active === false ? " off" : "") + '" style="--c:' + d.color + '"><header><span class="ava" style="--c:' + d.color + '">' + initials(d.name) + '</span><div><b>' + esc(d.name) + '</b><small>' + esc(d.plate || "без машины") + (t ? " · машина " + t.id : "") + '</small></div></header>' +
+        '<div class="dstats"><div><b>' + my.length + '</b><span>урн</span></div><div><b' + (full ? ' style="color:var(--red)"' : "") + '>' + full + '</b><span>полные</span></div><div><b>' + (t ? t.done : 0) + '</b><span>вывезено</span></div></div>' +
+        '<div class="dmeta">' + st + '<span>Код: <span class="mono">' + esc(d.code || "") + '</span></span><span>' + esc(d.phone || "нет телефона") + '</span><span>' + (Object.keys(ds).join(", ") || "урн нет") + '</span></div>' +
+        '<footer><button class="btn" data-k="drvbins" data-id="' + d.id + '">Урны</button><button class="btn" data-k="editdrv" data-id="' + d.id + '">Изменить</button><button class="iconbtn danger" data-k="deldrv" data-id="' + d.id + '" aria-label="Удалить водителя"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></footer></article>';
+    }).join("");
+    return head + (free ? '<div class="bulkbar"><span>' + free + ' урн без водителя.</span><button class="btn" data-k="freebins">Показать и раздать</button></div>' : '') +
+      '<div class="dgrid">' + cards + '<button class="addcard" data-k="newdrv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Новый водитель</button></div>';
+  }
+  if (teamTab === "log") {
+    return head + '<div class="box"><ul class="loglist">' + (crm.log.map(function (l) { var d = new Date(l.t); return '<li><time>' + pad(d.getDate()) + "." + pad(d.getMonth() + 1) + " " + hm(l.t) + '</time><span><b>' + esc(l.who) + '</b> ' + esc(l.text) + '</span></li>'; }).join("") || '<li><span></span><span class="muted">Пока пусто</span></li>') + '</ul></div>';
+  }
+  // bins
+  var list = crmFiltered(), shown = list.slice(0, teamPage * 50), ns = Object.keys(teamSel).length;
+  var dOpts = function (sel, none) { return '<option value=""' + (!sel ? " selected" : "") + '>' + none + '</option>' + crm.drivers.map(function (d) { return '<option value="' + d.id + '"' + (sel === d.id ? " selected" : "") + '>' + esc(d.name) + '</option>'; }).join(""); };
+  var tb = '<div class="toolbar"><input id="tQ" type="search" placeholder="Номер или адрес" value="' + esc(teamQ) + '" aria-label="Поиск">' +
+    '<select id="tD" aria-label="Район"><option value="all">Все районы</option>' + DISTRICTS.map(function (d, i) { return '<option value="' + i + '"' + (String(i) === teamD ? " selected" : "") + '>' + d.name + '</option>'; }).join("") + '</select>' +
+    '<select id="tDrv" aria-label="Водитель"><option value="all">Все водители</option><option value="none"' + (teamDrv === "none" ? " selected" : "") + '>Без водителя</option>' + crm.drivers.map(function (d) { return '<option value="' + d.id + '"' + (teamDrv === d.id ? " selected" : "") + '>' + esc(d.name) + '</option>'; }).join("") + '</select></div>';
+  var bulk = '<div class="bulkbar"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-k="selall"' + (shown.length && shown.every(function (b) { return teamSel[b.id]; }) ? " checked" : "") + '> ' + (ns ? "Выбрано " + ns : "Выбрать все на экране") + '</label>' +
+    (ns ? '<select id="bulkDrv">' + dOpts("", "Без водителя") + '</select><button class="btn primary" data-k="bulkassign">Назначить</button><button class="btn" data-k="bulkdel">Удалить</button><button class="linkbtn" data-k="selnone">снять выбор</button>' : '<span class="muted">Отметьте урны, чтобы назначить водителя или удалить сразу несколько.</span>') + '</div>';
+  var rows = shown.map(function (b) {
+    return '<tr data-bid="' + b.id + '"><td class="k-chk"><input type="checkbox" data-k="sel" data-id="' + b.id + '"' + (teamSel[b.id] ? " checked" : "") + (b.live ? " disabled" : "") + ' aria-label="Выбрать ' + b.id + '"></td>' +
+      '<td class="k-id mono"><a href="#bin" data-open="' + b.id + '">' + b.id + '</a>' + (b.live ? ' <span class="tag live">стенд</span>' : b.isNew ? ' <span class="tag ok">новая</span>' : '') + '</td>' +
+      '<td class="k-addr">' + esc(b.addr) + (b.note ? ' <span class="faint">· ' + esc(b.note) + '</span>' : '') + '</td><td class="k-kind faint">' + esc(b.kind) + ', ' + b.vol + ' л</td><td class="k-d">' + DISTRICTS[b.d].name + '</td>' +
+      '<td class="k-fill num">' + fillBar(b) + Math.round(b.fill) + '%</td>' +
+      '<td class="k-drv"><select data-k="assign" data-id="' + b.id + '" aria-label="Водитель ' + b.id + '">' + dOpts(b.driver, "Не назначен") + '</select></td>' +
+      '<td class="k-act"><button class="iconbtn" data-k="editbin" data-id="' + b.id + '" aria-label="Изменить ' + b.id + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></button>' +
+      (b.live ? '' : '<button class="iconbtn danger" data-k="delbin" data-id="' + b.id + '" aria-label="Удалить ' + b.id + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>') + '</td></tr>';
+  }).join("");
+  return head + '<div class="box">' + tb + bulk + '<div class="tbl"><table class="crmtbl"><thead><tr><th></th><th>Урна</th><th>Адрес</th><th>Тип</th><th>Район</th><th>Заполнение</th><th>Водитель</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    (list.length ? '' : '<p class="muted">Ничего не нашлось.</p>') +
+    '<p class="faint" style="font-size:12px">Показано ' + shown.length + ' из ' + list.length + '</p>' + (list.length > shown.length ? '<button class="btn more" data-k="more">Показать ещё 50</button>' : '') + '</div>';
+}
+function crmFiltered() {
+  var q = teamQ.trim().toLowerCase();
+  return bins.filter(function (b) {
+    if (teamD !== "all" && String(b.d) !== teamD) return false;
+    if (teamDrv === "none" ? b.driver : teamDrv !== "all" && b.driver !== teamDrv) return false;
+    return !q || b.id.toLowerCase().indexOf(q) >= 0 || b.addr.toLowerCase().indexOf(q) >= 0;
+  }).sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+}
+function teamDriver() {
+  var me = drvById(crm.me.id) || { name: crm.me.name, color: "var(--lime)", plate: "" }, my = myBins(crm.me.id), t = truckOf(crm.me.id);
+  var stops = t ? t.route.slice(t.idx) : [], full = my.filter(function (b) { return status(b) === "full"; }).length;
+  var stopHTML = stops.map(function (b, i) {
+    return '<div class="stopc' + (i === 0 ? " next" : "") + '"><div><b class="mono">' + (i + 1) + '. ' + b.id + '</b> <span class="muted">' + esc(b.addr) + '</span>' + (b.note ? '<div class="faint" style="font-size:12px">' + esc(b.note) + '</div>' : '') + '</div><b class="num">' + Math.round(b.fill) + '%</b>' +
+      '<span style="grid-column:1/-1">' + fillBar(b).replace('class="bar"', 'class="bar" style="width:100%"') + '</span>' +
+      '<div class="acts"><button class="btn primary" data-k="collect" data-id="' + b.id + '">Вывезено</button><button class="btn" data-open="' + b.id + '">Карточка</button></div></div>';
+  }).join("");
+  var sorted = my.slice().sort(function (a, b) { return b.fill - a.fill; }), lim = drvAll ? sorted : sorted.slice(0, 12);
+  var allHTML = lim.map(function (b) {
+    var st = status(b);
+    return '<div class="stopc" style="padding:10px 12px"><div><b class="mono">' + b.id + '</b> <span class="muted">' + esc(b.addr) + '</span> <span class="tag ' + st + '">' + ST_LABEL[st] + '</span></div><b class="num">' + Math.round(b.fill) + '%</b>' +
+      '<div class="acts"><button class="btn" data-k="collect" data-id="' + b.id + '">Вывезено</button><button class="btn" data-open="' + b.id + '">Карточка</button></div></div>';
+  }).join("");
+  return '<div style="display:flex;flex-direction:column;gap:16px;max-width:760px">' +
+    '<section class="dhero" style="--c:' + me.color + '"><header><span class="ava" style="--c:' + me.color + '">' + initials(me.name) + '</span><div><h2>' + esc(me.name) + '</h2><span class="muted" style="font-size:13px">' + esc(me.plate || "") + (t ? " · машина " + t.id : "") + '</span></div><button class="btn" data-k="logout" style="margin-left:auto">Выйти</button></header>' +
+    '<div class="dstats"><div><b>' + my.length + '</b><span>моих урн</span></div><div><b' + (full ? ' style="color:var(--red)"' : "") + '>' + full + '</b><span>полные</span></div><div><b>' + (t ? t.done : 0) + '</b><span>вывезено сегодня</span></div></div></section>' +
+    '<section class="box"><div class="box-head"><h2>Маршрут сейчас</h2><span class="faint" style="margin-left:auto;font-size:12px">' + stops.length + ' остановок</span></div>' +
+    (stops.length ? '<div class="stops-list">' + stopHTML + '</div>' : '<p class="muted">Полных урн нет. Маршрут появится, когда урны наберут 78%.</p>') + '</section>' +
+    '<section class="box"><div class="box-head"><h2>Все мои урны</h2><span class="faint" style="margin-left:auto;font-size:12px">сначала полные</span></div><div class="stops-list">' + (allHTML || '<p class="muted">Руководитель ещё не закрепил за вами урны.</p>') + '</div>' +
+    (sorted.length > 12 ? '<button class="btn more" data-k="drvall">' + (drvAll ? "Свернуть" : "Показать все " + sorted.length) + '</button>' : '') + '</section></div>';
+}
+
+/* ----- modals ----- */
+function modal(html) { $("modal").innerHTML = html; $("modalBg").hidden = false; var f = $("modal").querySelector("input,select,textarea"); if (f && window.innerWidth > 700) f.focus(); }
+function closeModal() { $("modalBg").hidden = true; $("modal").innerHTML = ""; teamDirty = true; renderAll(false); }
+function selectOpts(arr, cur) { return arr.map(function (a) { var v = Array.isArray(a) ? a[0] : a, l = Array.isArray(a) ? a[1] : a; return '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? " selected" : "") + '>' + esc(l) + '</option>'; }).join(""); }
+function driverModal(id) {
+  var d = id ? drvById(id) : { name: "", phone: "", plate: "", code: String(1000 + Math.floor(Math.random() * 9000)), color: CRM_COLORS[crm.drivers.length % CRM_COLORS.length], active: true };
+  modal('<form id="drvForm" data-id="' + (id || "") + '" autocomplete="off"><h2>' + (id ? "Водитель: " + esc(d.name) : "Новый водитель") + '</h2>' +
+    '<div class="mgrid" style="margin-top:14px"><label class="lfield full">Имя<input name="name" value="' + esc(d.name) + '" maxlength="40" placeholder="Например, Ерлан С."></label>' +
+    '<label class="lfield">Телефон<input name="phone" type="tel" value="' + esc(d.phone || "") + '" placeholder="+7 701 000 00 00"></label>' +
+    '<label class="lfield">Госномер машины<input name="plate" value="' + esc(d.plate || "") + '" maxlength="16" placeholder="000 ABC 02"></label>' +
+    '<label class="lfield">Код входа<input name="code" inputmode="numeric" value="' + esc(d.code || "") + '" maxlength="6"><small>4–6 цифр, водитель входит с ним</small></label>' +
+    '<label class="lfield">Статус<select name="active">' + selectOpts([["1", "Работает"], ["0", "Отключён"]], d.active === false ? "0" : "1") + '</select></label>' +
+    '<div class="lfield full">Цвет на карте<div class="swatches">' + CRM_COLORS.map(function (c) { return '<label style="--c:' + c + '"><input type="radio" name="color" value="' + c + '"' + (c === d.color ? " checked" : "") + ' aria-label="' + c + '"></label>'; }).join("") + '</div></div></div>' +
+    '<p class="err" id="mErr"></p><div class="mactions"><button type="button" class="btn" data-k="mclose">Отмена</button><button class="btn primary" type="submit">' + (id ? "Сохранить" : "Добавить") + '</button></div></form>');
+}
+function binModal(id) {
+  var b = id ? byId[id] : null, isNew = !b;
+  var v = b ? { addr: b.addr, d: b.d, kind: b.kind, vol: b.vol, driver: b.driver || "", note: b.note || "", x: b.x, y: b.y } : { addr: "", d: teamD !== "all" ? +teamD : 0, kind: "Двор", vol: 240, driver: teamDrv !== "all" && teamDrv !== "none" ? teamDrv : "", note: "", x: "", y: "" };
+  modal('<form id="binForm" data-id="' + (id || "") + '" autocomplete="off"><h2>' + (isNew ? "Новая урна" : "Урна " + b.id) + '</h2>' +
+    '<div class="mgrid" style="margin-top:14px"><label class="lfield full">Адрес<input name="addr" value="' + esc(v.addr) + '" maxlength="80" placeholder="ул. Сатпаева, 30"></label>' +
+    '<label class="lfield">Район<select name="d">' + selectOpts(DISTRICTS.map(function (d, i) { return [i, d.name]; }), v.d) + '</select></label>' +
+    '<label class="lfield">Водитель<select name="driver">' + selectOpts([["", "Не назначен"]].concat(crm.drivers.map(function (d) { return [d.id, d.name]; })), v.driver) + '</select></label>' +
+    '<label class="lfield">Тип места<select name="kind">' + selectOpts(CRM_KINDS, v.kind) + '</select></label>' +
+    '<label class="lfield">Объём<select name="vol">' + selectOpts(CRM_VOLS.map(function (x) { return [x, x + " л"]; }), v.vol) + '</select></label>' +
+    '<label class="lfield full">Заметка для водителя<textarea name="note" rows="2" maxlength="200" placeholder="Например, въезд со двора, код ворот 25">' + esc(v.note) + '</textarea></label>' +
+    '<div class="lfield full">Точка на карте <small>нажмите на карту, район подставится сам</small>' + miniMap(v) + '</div></div>' +
+    '<input type="hidden" name="x" value="' + v.x + '"><input type="hidden" name="y" value="' + v.y + '">' +
+    '<p class="err" id="mErr"></p><div class="mactions">' + (!isNew && !b.live ? '<button type="button" class="btn" data-k="delbin" data-id="' + b.id + '" style="margin-right:auto;color:var(--red)">Удалить</button>' : '') +
+    '<button type="button" class="btn" data-k="mclose">Отмена</button><button class="btn primary" type="submit">' + (isNew ? "Добавить" : "Сохранить") + '</button></div></form>');
+}
+function miniMap(v) {
+  return '<svg class="minimap" id="miniMap" viewBox="0 0 1000 560">' + DISTRICTS.map(function (d, i) {
+    var cx = d.poly.reduce(function (s, p) { return s + p[0]; }, 0) / d.poly.length, cy = d.poly.reduce(function (s, p) { return s + p[1]; }, 0) / d.poly.length;
+    return '<polygon data-d="' + i + '" class="' + (+v.d === i ? "on" : "") + '" points="' + d.poly.map(function (p) { return p.join(","); }).join(" ") + '"/><text x="' + cx + '" y="' + cy + '" text-anchor="middle">' + d.name + '</text>';
+  }).join("") + '<circle id="miniPt" r="12" fill="var(--lime)" stroke="#06150c" stroke-width="4" cx="' + (v.x || -50) + '" cy="' + (v.y || -50) + '"/></svg>';
+}
+function confirmModal(title, text, okLabel, fn) {
+  modal('<h2>' + esc(title) + '</h2><p class="muted" style="margin:0">' + text + '</p><p class="err" id="mErr"></p><div class="mactions"><button type="button" class="btn" data-k="mclose">Отмена</button><button type="button" class="btn primary" id="mOk" style="background:var(--red);border-color:var(--red);color:#fff">' + esc(okLabel) + '</button></div>');
+  $("mOk").onclick = function () { this.disabled = true; fn(function (err) { if (err) { $("mErr").textContent = err; $("mOk").disabled = false; } else closeModal(); }); };
+}
+function collectBin(id) {
+  var b = byId[id]; if (!b) return;
+  crmOp({ op: "bin.collect", id: id, mine: true }, function (err) {
+    if (err) { alertMsg(err); return; }
+    b.fill = 2; b.crmDone = Date.now();
+    var t = truckOf(b.driver), i = t ? t.route.indexOf(b) : -1;
+    if (t && i >= t.idx) { t.route.splice(i, 1); t.done++; }
+    doneToday++; addEvent("done", b, crm.me ? crm.me.name : "Водитель");
+    teamDirty = true; renderAll(false);
+  });
+}
+function alertMsg(t) { modal('<h2>Не получилось</h2><p class="muted" style="margin:0">' + esc(t) + '</p><div class="mactions"><button type="button" class="btn primary" data-k="mclose">Понятно</button></div>'); }
+
+/* ----- events ----- */
+$("teamRoot").addEventListener("submit", function (e) {
+  if (e.target.id !== "loginForm") return; e.preventDefault();
+  if (loginRole === "manager") login({ role: "manager", pin: $("lPin").value.trim() }, $("lErr"));
+  else { var r = e.target.querySelector("input[name=ldrv]:checked"); login({ role: "driver", id: r ? r.value : "", code: $("lCode").value.trim() }, $("lErr")); }
+});
+$("teamRoot").addEventListener("input", function (e) {
+  var id = e.target.id;
+  if (id === "tQ") { teamQ = e.target.value; teamPage = 1; renderTeam(); var q = $("tQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  if (id === "tD") { teamD = e.target.value; teamPage = 1; renderTeam(); }
+  if (id === "tDrv") { teamDrv = e.target.value; teamPage = 1; renderTeam(); }
+});
+$("teamRoot").addEventListener("change", function (e) {
+  var k = e.target.dataset.k;
+  if (k === "assign") { e.target.disabled = true; crmOp({ op: "bin.assign", ids: [e.target.dataset.id], driver: e.target.value || null }, function (err) { if (err) alertMsg(err); teamDirty = true; renderAll(false); }); }
+  if (k === "sel") { if (e.target.checked) teamSel[e.target.dataset.id] = 1; else delete teamSel[e.target.dataset.id]; renderTeam(); }
+  if (k === "selall") { var on = e.target.checked; crmFiltered().slice(0, teamPage * 50).forEach(function (b) { if (b.live) return; if (on) teamSel[b.id] = 1; else delete teamSel[b.id]; }); renderTeam(); }
+});
+document.addEventListener("click", function (e) {
+  var el = e.target.closest("[data-k]"); if (!el || el.tagName === "INPUT" || el.tagName === "SELECT") return;
+  var k = el.dataset.k, id = el.dataset.id;
+  if (k === "lrole") { loginRole = el.dataset.v; renderTeam(); }
+  else if (k === "logout") logout();
+  else if (k === "ttab") { teamTab = el.dataset.v; teamSel = {}; renderTeam(); }
+  else if (k === "newdrv") driverModal(null);
+  else if (k === "editdrv") driverModal(id);
+  else if (k === "deldrv") { var d = drvById(id), n = myBins(id).length; confirmModal("Удалить водителя " + d.name + "?", n ? "За ним закреплено " + n + " урн. Они останутся без водителя, их можно будет раздать другим." : "Урн за ним нет.", "Удалить", function (cb) { crmOp({ op: "driver.delete", id: id }, cb); }); }
+  else if (k === "drvbins") { teamTab = "bins"; teamDrv = id; teamD = "all"; teamQ = ""; teamPage = 1; renderTeam(); }
+  else if (k === "freebins") { teamTab = "bins"; teamDrv = "none"; teamD = "all"; teamQ = ""; teamPage = 1; renderTeam(); }
+  else if (k === "newbin") binModal(null);
+  else if (k === "editbin") binModal(id);
+  else if (k === "delbin") confirmModal("Удалить урну " + id + "?", "Урна пропадёт с карты, из маршрутов и у водителя.", "Удалить", function (cb) { crmOp({ op: "bin.delete", ids: [id] }, function (err) { if (!err) delete teamSel[id]; cb(err); }); });
+  else if (k === "more") { teamPage++; renderTeam(); }
+  else if (k === "selnone") { teamSel = {}; renderTeam(); }
+  else if (k === "bulkassign") { var ids = Object.keys(teamSel), dv = $("bulkDrv").value; el.disabled = true; crmOp({ op: "bin.assign", ids: ids, driver: dv || null }, function (err) { if (err) alertMsg(err); else teamSel = {}; teamDirty = true; renderAll(false); }); }
+  else if (k === "bulkdel") { var ids2 = Object.keys(teamSel); confirmModal("Удалить " + ids2.length + " урн?", "Они пропадут с карты, из маршрутов и у водителей.", "Удалить", function (cb) { crmOp({ op: "bin.delete", ids: ids2 }, function (err) { if (!err) teamSel = {}; cb(err); }); }); }
+  else if (k === "collect") { el.disabled = true; collectBin(id); }
+  else if (k === "drvall") { drvAll = !drvAll; renderTeam(); }
+  else if (k === "mclose") closeModal();
+});
+$("modalBg").addEventListener("click", function (e) { if (e.target === this) closeModal(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("modalBg").hidden) closeModal(); });
+$("modal").addEventListener("click", function (e) {
+  var svg = e.target.closest("#miniMap"); if (!svg) return;
+  var r = svg.getBoundingClientRect(), x = Math.round((e.clientX - r.left) / r.width * 1000), y = Math.round((e.clientY - r.top) / r.height * 560);
+  var di = -1; DISTRICTS.forEach(function (d, i) { if (pip([x, y], d.poly)) di = i; });
+  if (di < 0) return;
+  var f = $("binForm"); f.x.value = x; f.y.value = y; f.d.value = di;
+  $("miniPt").setAttribute("cx", x); $("miniPt").setAttribute("cy", y);
+  svg.querySelectorAll("polygon").forEach(function (p) { p.classList.toggle("on", +p.dataset.d === di); });
+});
+$("modal").addEventListener("change", function (e) {
+  if (e.target.name === "d" && e.target.form && e.target.form.id === "binForm") {
+    var f = e.target.form, di = +e.target.value;
+    $("miniMap").querySelectorAll("polygon").forEach(function (p) { p.classList.toggle("on", +p.dataset.d === di); });
+    if (f.x.value && !pip([+f.x.value, +f.y.value], DISTRICTS[di].poly)) { f.x.value = ""; f.y.value = ""; $("miniPt").setAttribute("cx", -50); }
+  }
+});
+$("modal").addEventListener("submit", function (e) {
+  e.preventDefault(); var f = e.target, err = $("mErr"), btn = f.querySelector("[type=submit]");
+  function done(er) { btn.disabled = false; if (er) err.textContent = er; else closeModal(); }
+  if (f.id === "drvForm") {
+    var c = f.querySelector("input[name=color]:checked");
+    var p = { op: f.dataset.id ? "driver.update" : "driver.create", id: f.dataset.id || undefined, name: f.name.value.trim(), phone: f.phone.value.trim(), plate: f.plate.value.trim(), code: f.code.value.trim(), color: c ? c.value : CRM_COLORS[0], active: f.active.value === "1" };
+    if (!p.name) return done("Укажите имя водителя"); if (!/^\d{4,6}$/.test(p.code)) return done("Код входа: 4–6 цифр");
+    btn.disabled = true; crmOp(p, done);
+  }
+  if (f.id === "binForm") {
+    var di = +f.d.value, x = f.x.value, y = f.y.value;
+    if (!f.addr.value.trim()) return done("Укажите адрес");
+    if (!x) { var b0 = f.dataset.id && byId[f.dataset.id]; if (b0 && b0.d === di) { x = b0.x; y = b0.y; } else { var pt = randIn(di); x = pt.x; y = pt.y; } }
+    var q = { op: f.dataset.id ? "bin.update" : "bin.create", id: f.dataset.id || undefined, addr: f.addr.value.trim(), d: di, kind: f.kind.value, vol: +f.vol.value, driver: f.driver.value || null, note: f.note.value.trim(), x: +x, y: +y };
+    btn.disabled = true;
+    crmOp(q, function (er, j) { done(er); if (!er && j && j.created) { teamQ = j.created; teamTab = "bins"; teamDrv = "all"; teamD = "all"; renderTeam(); } });
+  }
+});
+function crmInit() {
+  if (!CRM_API) {
+    var sv = lsGet("sbCrmDemo"); if (sv && sv.drivers) { crm.drivers = sv.drivers; crm.bins = sv.bins || {}; crm.seq = sv.seq || crm.seq; crm.log = sv.log || crm.log; applyCrm(); trucks.forEach(planRoute); }
+    if (auth) { var r = demoOp(auth.role === "manager" ? { op: "login", role: "manager", pin: auth.pin } : { op: "login", role: "driver", id: auth.id, code: auth.code }); if (r.error) { auth = null; lsSet("sbAuth", null); } }
+  }
+  syncUser();
+  crmLoad(); setInterval(crmLoad, 20000);
+}
+
+/* ---------- wiring ---------- */
+DISTRICTS.forEach(function (d, i) { var o = document.createElement("option"); o.value = i; o.textContent = d.name; $("fDistrict").appendChild(o); });
+["q", "fDistrict", "fStatus", "fSort"].forEach(function (id) { $(id).addEventListener("input", renderBins); });
+$("rows").addEventListener("click", function (e) { var tr = e.target.closest("tr"); if (tr) openBin(tr.dataset.id); });
+document.addEventListener("click", function (e) {
+  var li = e.target.closest(".feed li"); if (li && li.dataset.id) { openBin(li.dataset.id); return; }
+  var ob = e.target.closest("[data-open]"); if (ob) { openBin(ob.dataset.open); return; }
+  var act = e.target.closest("[data-act]");
+  if (act) {
+    var b = byId[selId];
+    if (act.dataset.act === "fire" && !LIVE.real) { b.fire = 12; addEvent("fire", b); }
+    if (act.dataset.act === "edit") { binModal(b.id); return; }
+    if (act.dataset.act === "collect") { collectBin(b.id); return; }
+    if (act.dataset.act === "route") { var t = trucks.filter(function (t) { return t.driverId === b.driver; })[0] || trucks[0]; if (t && t.route.indexOf(b) < t.idx) { t.route.push(b); addEvent("info", b, "Добавлена в маршрут машины " + t.id + " вручную"); } }
+    if (act.dataset.act === "lid" && !b.fire) { b.door = true; addEvent("info", b, "Крышка открыта удалённо из панели"); setTimeout(function () { b.door = false; renderAll(false); }, 3000); }
+    renderAll(false);
+  }
+});
+$("mapFilter").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; maps[0].filter = b.dataset.f; this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); drawMap(maps[0]); });
+$("alertFilter").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; alertF = b.dataset.f; this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); renderAlerts(); });
+["speed", "speed2"].forEach(function (id) { $(id).addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; sim.speed = +b.dataset.s; document.querySelectorAll(".speed button").forEach(function (x) { x.classList.toggle("on", x.dataset.s === b.dataset.s); }); renderAll(false); }); });
+function step(d) { var i = bins.indexOf(byId[selId]); selId = bins[(i + d + bins.length) % bins.length].id; renderBin(); window.scrollTo(0, 0); }
+$("bPrev").addEventListener("click", function () { step(-1); });
+$("bNext").addEventListener("click", function () { step(1); });
+$("bLive").addEventListener("click", function () { selId = "SB-0001"; renderBin(); });
+
+buildMap($("mapMain"), { tip: "tip", sel: false, routes: false });
+buildMap($("mapRoutes"), { tip: "tip2", sel: false, routes: true });
+crmInit();
+route();
+tick();
+setInterval(tick, 1000);
+liveLoop();
+})();
+</script>
+<!-- ИИ-помощник диспетчера: POST /api/ask -->
+<style>
+#aiFab { position: fixed; right: 18px; bottom: 18px; z-index: 70; border: 0; border-radius: 999px; padding: 12px 16px; background: var(--green); color: #06150c; font: 700 14px var(--font-body, sans-serif); box-shadow: 0 6px 20px rgba(0,0,0,.4); cursor: pointer; }
+#aiBox { position: fixed; right: 18px; bottom: 74px; z-index: 71; width: min(380px, calc(100vw - 24px)); height: min(520px, calc(100vh - 140px)); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+#aiBox[hidden] { display: none; }
+#aiBox header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); font-weight: 700; }
+#aiBox header small { color: var(--faint, #7a9; ); font-weight: 400; }
+#aiLog { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4; }
+#aiLog .m { padding: 8px 11px; border-radius: 10px; max-width: 90%; white-space: pre-wrap; }
+#aiLog .u { align-self: flex-end; background: var(--panel-2); }
+#aiLog .a { align-self: flex-start; background: #12301f; border: 1px solid #1f4a33; }
+#aiLog .e { align-self: flex-start; color: #ffb4a8; }
+#aiChips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
+#aiChips button { border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+#aiForm { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+#aiForm input { flex: 1; min-width: 0; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 14px; }
+#aiForm button { border: 0; border-radius: 8px; padding: 0 14px; background: var(--green); color: #06150c; font-weight: 700; cursor: pointer; }
+@media (max-width: 860px) { #aiFab { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); } #aiBox { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); height: min(460px, calc(100vh - 200px)); } }
+</style>
+<button id="aiFab" type="button" aria-controls="aiBox" aria-expanded="false">ИИ-помощник</button>
+<section id="aiBox" hidden aria-label="ИИ-помощник диспетчера">
+  <header><span>ИИ-помощник <small>Gemini · только чтение</small></span><button type="button" id="aiClose" aria-label="Закрыть" style="background:none;border:0;color:var(--fg);font-size:18px;cursor:pointer">×</button></header>
+  <div id="aiLog"><div class="m a">Спросите про урны: где пожар, какие полные, с чего начать смену. Я отвечаю по данным панели и ничего не меняю.</div></div>
+  <div id="aiChips"><button type="button">Где сейчас пожар?</button><button type="button">Какие полные урны без водителя?</button><button type="button">С чего начать смену?</button></div>
+  <form id="aiForm"><input id="aiQ" maxlength="500" placeholder="Ваш вопрос…" autocomplete="off"><button type="submit">Спросить</button></form>
+</section>
+<script>
+(function () {
+  var box = document.getElementById("aiBox"), fab = document.getElementById("aiFab"), log = document.getElementById("aiLog"), inp = document.getElementById("aiQ"), busy = false;
+  function toggle(open) { box.hidden = !open; fab.setAttribute("aria-expanded", open ? "true" : "false"); if (open) inp.focus(); }
+  fab.onclick = function () { toggle(box.hidden); };
+  document.getElementById("aiClose").onclick = function () { toggle(false); };
+  function add(cls, text) { var d = document.createElement("div"); d.className = "m " + cls; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
+  function snapshot() {
+    var ds = DISTRICTS.map(function (d) { return { name: d.name, total: 0, full: 0, soon: 0, fire: 0, off: 0, sum: 0 }; });
+    var list = [], drv = {};
+    bins.forEach(function (b) {
+      var st = status(b), D = ds[b.d]; if (!D) return;
+      D.total++; D.sum += b.fill; if (D[st] !== undefined) D[st]++;
+      var dn = b.driver ? (drvById(b.driver) || {}).name || null : null;
+      if (dn) { drv[dn] = drv[dn] || { name: dn, bins: 0, full: 0 }; drv[dn].bins++; if (st === "full") drv[dn].full++; }
+      if (st === "fire" || st === "full" || st === "off" || (st === "soon" && b.fill >= 70)) list.push({ id: b.id, district: D.name, addr: b.addr, kind: b.kind, fill: Math.round(b.fill), status: st, driver: dn });
+    });
+    var pr = { fire: 0, full: 1, off: 2, soon: 3 };
+    list.sort(function (a, b) { return pr[a.status] - pr[b.status] || b.fill - a.fill; });
+    return { time: new Date().toISOString().slice(0, 16), total: bins.length,
+      note: "В списке bins урны с пожаром, полные, без связи и почти полные (от 70 %), не больше 60, самые важные первыми. Все урны, кроме SB-0001, — демонстрационная модель.",
+      districts: ds.map(function (d) { return { name: d.name, total: d.total, full: d.full, soon: d.soon, fire: d.fire, off: d.off, avg_fill: d.total ? Math.round(d.sum / d.total) : 0 }; }),
+      bins: list.slice(0, 60), drivers: Object.keys(drv).map(function (k) { return drv[k]; }) };
+  }
+  function ask(q) {
+    q = String(q || "").trim(); if (!q || busy) return;
+    add("u", q); inp.value = "";
+    if (typeof LIVE_URL === "undefined" || !LIVE_URL) { add("e", "Помощник работает только на опубликованном сайте (smartbin-azure.vercel.app/cloud/)."); return; }
+    busy = true; var wait = add("a", "Думаю…");
+    fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q, snapshot: snapshot() }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { wait.textContent = j.ok ? j.answer.replace(/\*\*/g, "") : (j.error || "Ошибка"); if (!j.ok) wait.className = "m e"; })
+      .catch(function () { wait.textContent = "Нет связи с сервером"; wait.className = "m e"; })
+      .then(function () { busy = false; });
+  }
+  document.getElementById("aiForm").onsubmit = function (e) { e.preventDefault(); ask(inp.value); };
+  Array.prototype.forEach.call(document.querySelectorAll("#aiChips button"), function (b) { b.onclick = function () { ask(b.textContent); }; });
+})();
+</script>
+</body></html>

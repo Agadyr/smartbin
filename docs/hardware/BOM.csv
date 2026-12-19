@@ -1,0 +1,26 @@
+Qty,References,Value,Footprint,Description
+1,BZ1,Active buzzer 5V,Buzzer 12x9.5mm,Full-bin alarm
+1,C1,470uF/16V,CP Radial D8mm P3.5mm,Servo bulk capacitor
+1,C2,100nF,0805,Servo decoupling
+1,C3,10uF,0805,5V decoupling at ESP32
+1,C4,100nF,0805,3V3 decoupling
+1,C5,100nF,0805,Button debounce
+1,D1,1N4148W,SOD-123,Buzzer flyback
+1,F1,PTC 2A,1812,Resettable fuse
+1,J1,KF301-5.0-2P,KF301-5.0-2P screw terminal,Power input 5V / 2A (3A for MG996R)
+1,J2,Servo SG90 / MG996R,PinHeader 1x3 P2.54mm,Lid servo connector
+1,J3,HC-SR04 #1 (fill level),PinSocket 1x4 P2.54mm,"Ultrasonic sensor under the lid, looks down"
+1,J4,HC-SR04 #2 (hand),PinSocket 1x4 P2.54mm,"Ultrasonic sensor on the front, detects a hand"
+1,LED1,Green,LED 0805 / 5mm,Bin OK
+1,LED2,Red,LED 0805 / 5mm,Bin FULL
+1,Q1,AO3400A,SOT-23,N-MOSFET buzzer switch
+2,R1 R3,1k,0805,ECHO divider (top)
+1,R10,10k,0805,Button pull-up
+2,R2 R4,2k,0805,ECHO divider (bottom)
+1,R5,220R,0805,Servo signal series resistor
+1,R6,330R,0805,Green LED resistor
+1,R7,330R,0805,Red LED resistor
+1,R8,100R,0805,Gate resistor
+1,R9,100k,0805,Gate pull-down
+1,SW1,TS-1187A (6x6),SW_PUSH_6mm,Manual open button
+1,U1,ESP32-DevKitC-32D,"ESP32-DevKitC 38-pin (2x19, 2.54mm, 25.4mm row pitch)","MCU module, Wi-Fi"

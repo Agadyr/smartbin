@@ -1,0 +1,108 @@
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+  ~ update in-place
+ <= read (data resources)
+
+Terraform will perform the following actions:
+
+  # module.deployment.data.vercel_project_directory.app will be read during apply
+  # (depends on a resource or a module with changes pending)
+ <= data "vercel_project_directory" "app" {
+      + files = (known after apply)
+      + id    = (known after apply)
+      + path  = "/tmp/vercel_src"
+    }
+
+  # module.deployment.vercel_deployment.this will be created
+  + resource "vercel_deployment" "this" {
+      + domains     = (known after apply)
+      + files       = (known after apply)
+      + id          = (known after apply)
+      + meta        = (known after apply)
+      + path_prefix = "/tmp/vercel_src"
+      + production  = true
+      + project_id  = "prj_0RaNyMKAOk3bF06rGBomHdA8rJXY"
+      + team_id     = (known after apply)
+      + url         = (known after apply)
+    }
+
+  # module.project.vercel_project.this will be imported
+    resource "vercel_project" "this" {
+        auto_assign_custom_domains                        = true
+        automatically_expose_system_environment_variables = true
+        build_machine_type                                = "basic"
+        customer_success_code_visibility                  = false
+        directory_listing                                 = false
+        function_failover                                 = false
+        git_fork_protection                               = true
+        git_lfs                                           = false
+        id                                                = "prj_0RaNyMKAOk3bF06rGBomHdA8rJXY"
+        name                                              = "smartbin"
+        node_version                                      = "24.x"
+        oidc_token_config                                 = {
+            enabled     = true
+            issuer_mode = "team"
+        }
+        on_demand_concurrent_builds                       = false
+        preview_deployments_disabled                      = false
+        prioritise_production_builds                      = true
+        resource_config                                   = {
+            fluid                    = true
+            function_default_regions = [
+                "iad1",
+            ]
+        }
+        serverless_function_region                        = "iad1"
+        team_id                                           = "team_7f30E03VV1UQF6ImCS4nPzXy"
+        vercel_authentication                             = {
+            deployment_type = "standard_protection_new"
+        }
+    }
+
+  # module.secrets.vercel_project_environment_variable.this["CONTROL_PIN"] will be updated in-place
+  # (imported from "team_7f30E03VV1UQF6ImCS4nPzXy/prj_0RaNyMKAOk3bF06rGBomHdA8rJXY/0nlG3xaeJ9arzKtf")
+  ~ resource "vercel_project_environment_variable" "this" {
+      + comment                = (known after apply)
+        custom_environment_ids = []
+        id                     = "0nlG3xaeJ9arzKtf"
+        key                    = "CONTROL_PIN"
+        project_id             = "prj_0RaNyMKAOk3bF06rGBomHdA8rJXY"
+        sensitive              = true
+        target                 = [
+            "production",
+        ]
+        team_id                = "team_7f30E03VV1UQF6ImCS4nPzXy"
+      + value                  = (sensitive value)
+    }
+
+  # module.secrets.vercel_project_environment_variable.this["DEVICE_KEY"] will be updated in-place
+  # (imported from "team_7f30E03VV1UQF6ImCS4nPzXy/prj_0RaNyMKAOk3bF06rGBomHdA8rJXY/6Gzephr0zCNATbsK")
+  ~ resource "vercel_project_environment_variable" "this" {
+      + comment                = (known after apply)
+        custom_environment_ids = []
+        id                     = "6Gzephr0zCNATbsK"
+        key                    = "DEVICE_KEY"
+        project_id             = "prj_0RaNyMKAOk3bF06rGBomHdA8rJXY"
+        sensitive              = true
+        target                 = [
+            "production",
+        ]
+        team_id                = "team_7f30E03VV1UQF6ImCS4nPzXy"
+      + value                  = (sensitive value)
+    }
+
+Plan: 3 to import, 1 to add, 2 to change, 0 to destroy.
+
+Changes to Outputs:
+  + deployment_url = (known after apply)
+  + project_id     = "prj_0RaNyMKAOk3bF06rGBomHdA8rJXY"
+  + secret_keys    = [
+      + "CONTROL_PIN",
+      + "DEVICE_KEY",
+    ]
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so Terraform can't
+guarantee to take exactly these actions if you run "terraform apply" now.
