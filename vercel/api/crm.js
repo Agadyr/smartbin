@@ -2,6 +2,7 @@
 // Авторизация: заголовок X-Auth = "m:<PIN руководителя>" или "d:<id водителя>:<код водителя>".
 // GET  /api/crm          -> { role, me, drivers, bins, log }
 // POST /api/crm {op,...} -> изменения (руководитель: всё; водитель: bin.collect, bin.note)
+import { randomInt } from 'node:crypto';
 import { getCache } from '@vercel/functions';
 import { cors, body, num } from './_state.js';
 
@@ -10,18 +11,21 @@ let mem = null;
 const COLORS = ['#63B0FF', '#7BE495', '#F2A93B', '#C792EA', '#FF8A65', '#4DD0E1', '#F06292', '#AED581'];
 const KINDS = ['Двор', 'Остановка', 'Парк', 'ТРЦ', 'Школа', 'Рынок', 'Стенд'];
 
+// Код водителя случайный: предсказуемых стартовых кодов нет ни в исходниках, ни после сброса базы.
+const newCode = () => String(randomInt(100000, 1000000));
+
 function seed() {
   const names = ['Ерлан С.', 'Айдос К.', 'Мурат Б.', 'Данияр Т.', 'Нуржан А.', 'Серик О.'];
   const plates = ['031 KMZ 02', '118 AST 02', '442 ECO 02', '507 KMZ 02', '720 ALA 02', '905 BIN 02'];
   return {
     drivers: names.map((n, i) => ({ id: 'd' + (i + 1), name: n, phone: '+7 701 ' + (100 + i * 37) + ' ' + (10 + i * 7) + ' ' + (20 + i * 3),
-      plate: plates[i], code: String(1111 * (i + 1)).slice(0, 4), color: COLORS[i], active: true, created: Date.now() })),
+      plate: plates[i], code: newCode(), color: COLORS[i], active: true, created: Date.now() })),
     bins: {}, seq: { driver: 6, bin: 312 }, log: [{ t: Date.now(), who: 'система', text: 'Создана база: 6 водителей, 312 урн по районам' }]
   };
 }
 async function load() {
   try { const v = await getCache().get(KEY); if (v) return v; } catch (e) {}
-  if (!mem) mem = seed();
+  if (!mem) await save(seed());   // сохраняем сразу, чтобы коды совпадали у всех экземпляров функции
   return mem;
 }
 async function save(s) {
@@ -90,7 +94,7 @@ export default async function handler(req, res) {
   if (!isM) return fail('Это может только руководитель', 403);
 
   if (op === 'driver.create') {
-    const f = driverFields({ code: String(1000 + Math.floor(Math.random() * 9000)), color: COLORS[s.seq.driver % COLORS.length], ...b }); if (f.err) return fail(f.err);
+    const f = driverFields({ code: newCode(), color: COLORS[s.seq.driver % COLORS.length], ...b }); if (f.err) return fail(f.err);
     if (!f.o.name) return fail('Укажите имя водителя');
     const d = { id: 'd' + (++s.seq.driver), phone: '', plate: '', active: true, created: Date.now(), ...f.o };
     s.drivers.push(d); log(s, me, 'Добавил водителя ' + d.name + (d.plate ? ' (' + d.plate + ')' : ''));

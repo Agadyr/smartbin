@@ -53,7 +53,7 @@ unsigned long lastLockCheck = 0;
   configTime(5 * 3600, 0, "pool.ntp.org", "time.google.com");   // Алматы, UTC+5
 
   ArduinoOTA.setHostname("SmartBin-SB0001");
-  ArduinoOTA.setPassword("smartbin");     // пароль для заливки из Arduino IDE по сети
+  ArduinoOTA.setPassword(OTA_PASS);       // из secrets.h, пароль для заливки из Arduino IDE по сети
   ArduinoOTA.begin();
 ```
 

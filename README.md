@@ -15,7 +15,7 @@
 | `firmware/cloud_v2.md`, `cloud_v3.md` | код отправки телеметрии в облако и приёма команд |
 | `vercel/` | сайт, панель `/cloud/`, функции `api/live.js`, `api/control.js`, `api/crm.js`, `api/ask.js` |
 | `terraform/` | Terraform: модули `project`, `secrets`, `deployment`, окружения `envs/prod.tfvars`, `envs/dev.tfvars`, импорт существующего проекта |
-| `tests/` | `api.test.mjs` (21 функциональный тест), `loadtest.mjs` (p50/p95), `eval/` (25 вопросов к ИИ-помощнику и результаты) |
+| `tests/` | `api.test.mjs` (22 функциональных теста), `loadtest.mjs` (p50/p95), `eval/` (25 вопросов к ИИ-помощнику и результаты) |
 | `docs/` | схема, плата, распиновка, BOM, вывод `terraform plan` |
 
 ## Развёртывание с нуля

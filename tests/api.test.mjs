@@ -93,7 +93,9 @@ test('T13 CRM: гость не видит телефоны и коды води�
   assert.ok(r.body.drivers.every(d => d.code === undefined && d.phone === undefined));
 });
 test('T14 CRM: водитель не может создать урну → 403', async () => {
-  const r = await call(crm, { method: 'POST', headers: { 'X-Auth': 'd:d1:1111' }, body: { op: 'bin.create', addr: 'ул. Абая 1', d: 0 } });
+  const m = await call(crm, { headers: { 'X-Auth': 'm:4321' } });
+  const code = m.body.drivers.find(d => d.id === 'd1').code;
+  const r = await call(crm, { method: 'POST', headers: { 'X-Auth': 'd:d1:' + code }, body: { op: 'bin.create', addr: 'ул. Абая 1', d: 0 } });
   assert.equal(r.code, 403);
 });
 test('T15 CRM: руководитель создаёт урну и назначает водителя', async () => {
@@ -145,4 +147,15 @@ test('T21 ошибка модели 429 → ответ 429 с понятным �
     const r = await call(askMod.default, { method: 'POST', body: { question: 'Где пожар?' } });
     assert.equal(r.code, 429); assert.match(r.body.error, /Лимит модели/);
   } finally { globalThis.fetch = orig; }
+});
+
+test('T22 CRM: стартовые коды водителей непредсказуемы, в том числе после сброса базы', async () => {
+  const H = { 'X-Auth': 'm:4321' };
+  const codes = b => b.drivers.map(d => d.code);
+  const before = codes((await call(crm, { headers: H })).body);
+  const after = codes((await call(crm, { method: 'POST', headers: H, body: { op: 'reset' } })).body);
+  for (const c of [...before, ...after]) assert.match(c, /^\d{6}$/);
+  assert.notDeepEqual(before, after);
+  const old = await call(crm, { method: 'POST', headers: { 'X-Auth': 'd:d1:1111' }, body: { op: 'login' } });
+  assert.equal(old.code, 401);
 });
