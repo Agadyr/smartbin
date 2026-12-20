@@ -19,7 +19,7 @@
 
 // ========== OTA (update over Wi-Fi) ==========
 const char* OTA_HOST = "SmartBin-SB0001";
-const char* FW_VERSION = "smartbin-1.5";
+const char* FW_VERSION = "smartbin-1.5.1";
 
 // ========== SMARTBIN CLOUD ==========
 const char* CLOUD_URL = "https://smartbin-azure.vercel.app/api/live";
@@ -1380,6 +1380,10 @@ void setup() {
 
   // WIFI CONNECTION
   WiFi.mode(WIFI_STA);
+  // Reason codes: 201 = network not found, 15/202/204 = usually wrong password
+  WiFi.onEvent([](WiFiEvent_t e, WiFiEventInfo_t info) {
+    Serial.printf("WIFI LOST, REASON %u\n", (unsigned)info.wifi_sta_disconnected.reason);
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   telegramClient.setInsecure();
