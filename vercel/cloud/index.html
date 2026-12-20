@@ -2192,6 +2192,8 @@ route();
 tick();
 setInterval(tick, 1000);
 liveLoop();
+// Данные для ИИ-помощника: он в отдельном скрипте и переменных этого блока не видит.
+window.SB = { get bins() { return bins; }, districts: DISTRICTS, status: status, drvById: drvById, live: !!LIVE_URL };
 })();
 </script>
 <!-- ИИ-помощник диспетчера: POST /api/ask -->
@@ -2228,12 +2230,13 @@ liveLoop();
   document.getElementById("aiClose").onclick = function () { toggle(false); };
   function add(cls, text) { var d = document.createElement("div"); d.className = "m " + cls; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
   function snapshot() {
-    var ds = DISTRICTS.map(function (d) { return { name: d.name, total: 0, full: 0, soon: 0, fire: 0, off: 0, sum: 0 }; });
+    var SB = window.SB, bins = SB.bins;
+    var ds = SB.districts.map(function (d) { return { name: d.name, total: 0, full: 0, soon: 0, fire: 0, off: 0, sum: 0 }; });
     var list = [], drv = {};
     bins.forEach(function (b) {
-      var st = status(b), D = ds[b.d]; if (!D) return;
+      var st = SB.status(b), D = ds[b.d]; if (!D) return;
       D.total++; D.sum += b.fill; if (D[st] !== undefined) D[st]++;
-      var dn = b.driver ? (drvById(b.driver) || {}).name || null : null;
+      var dn = b.driver ? (SB.drvById(b.driver) || {}).name || null : null;
       if (dn) { drv[dn] = drv[dn] || { name: dn, bins: 0, full: 0 }; drv[dn].bins++; if (st === "full") drv[dn].full++; }
       if (st === "fire" || st === "full" || st === "off" || (st === "soon" && b.fill >= 70)) list.push({ id: b.id, district: D.name, addr: b.addr, kind: b.kind, fill: Math.round(b.fill), status: st, driver: dn });
     });
@@ -2247,7 +2250,7 @@ liveLoop();
   function ask(q) {
     q = String(q || "").trim(); if (!q || busy) return;
     add("u", q); inp.value = "";
-    if (typeof LIVE_URL === "undefined" || !LIVE_URL) { add("e", "Помощник работает только на опубликованном сайте (smartbin-azure.vercel.app/cloud/)."); return; }
+    if (!window.SB || !window.SB.live) { add("e", "Помощник работает только на опубликованном сайте (smartbin-azure.vercel.app/cloud/)."); return; }
     busy = true; var wait = add("a", "Думаю…");
     fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q, snapshot: snapshot() }) })
       .then(function (r) { return r.json(); })
